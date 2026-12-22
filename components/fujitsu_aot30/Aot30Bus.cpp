@@ -17,6 +17,12 @@ namespace fuji_aot30 {
 namespace {
 const char *const TAG = "aot30.bus";
 
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+constexpr uart_port_t kBusUart = UART_NUM_1;
+#else
+constexpr uart_port_t kBusUart = UART_NUM_2;
+#endif
+
 constexpr uint32_t kCmdStart = 1;
 constexpr uint32_t kCmdStop = 2;
 // The unit's echo of a setting or power-off message should have arrived this long after we finished sending it
@@ -421,7 +427,7 @@ bool Bus::transmit(const uint8_t *cells, size_t count, const char *what) {
   gpio_set_level(tx, 1);
 
   // Give the pin back to the UART.
-  uart_set_pin(static_cast<uart_port_t>(2), tx_pin_, rx_pin_, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+  uart_set_pin(kBusUart, tx_pin_, rx_pin_, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
   if (mismatches >= kMaxMismatches) {
     ESP_LOGE(TAG, "Master: %s aborted, %u read-back mismatches (first at cell %d); line released", what,

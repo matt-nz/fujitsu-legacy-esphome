@@ -30,6 +30,7 @@ struct Edge {
 };
 static std::vector<Edge> g_edges;
 static int g_uart_set_pin_calls = 0;
+static int g_uart_set_pin_port = -1;
 static int g_matrix_calls = 0;
 static int g_gpio_sets = 0;
 
@@ -52,8 +53,9 @@ int gpio_set_level(int, uint32_t level) {
   return 0;
 }
 int gpio_get_level(int) { return g_rx_forced_low ? 0 : (g_loopback ? g_tx_level : 1); }
-int uart_set_pin(int, int, int, int, int) {
+int uart_set_pin(int port, int, int, int, int) {
   g_uart_set_pin_calls++;
+  g_uart_set_pin_port = port;
   return 0;
 }
 void esp_rom_gpio_connect_out_signal(uint32_t, uint32_t, bool, bool) { g_matrix_calls++; }
@@ -102,6 +104,7 @@ static void reset(HardwareSerial &serial, Bus &hp) {
   g_rx_forced_low = false;
   g_tx_level = 1;
   g_uart_set_pin_calls = g_matrix_calls = g_gpio_sets = 0;
+  g_uart_set_pin_port = -1;
   serial.rx.clear();
   hp.connect(&serial, 16, 17);
 }
@@ -219,6 +222,11 @@ int main() {
   g_uart_set_pin_calls = 0;
   advance(hp, 300);  // the first poll goes out within one poll period
   CHECK(g_uart_set_pin_calls >= 1);
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+  CHECK(g_uart_set_pin_port == UART_NUM_1);
+#else
+  CHECK(g_uart_set_pin_port == UART_NUM_2);
+#endif
   CHECK(!g_edges.empty());
   uint8_t cells[kSettingCells];
   build_poll(false, false, cells);

@@ -48,8 +48,13 @@ void Aot30Climate::setup() {
            this->relay_pin_ >= 0 ? " (remote relay configured: takeover mode available)" : "");
 #endif
 
+#if CONFIG_FREERTOS_UNICORE
+  constexpr BaseType_t kTaskCore = tskNO_AFFINITY;
+#else
+  constexpr BaseType_t kTaskCore = 1;
+#endif
   xTaskCreatePinnedToCore(aot30_bus_task, "Aot30Bus", 10000, (void *) this, configMAX_PRIORITIES - 1,
-                          &(this->task_handle_), 1);
+                          &(this->task_handle_), kTaskCore);
 #else
   ESP_LOGE(TAG, "fujitsu_aot30 requires an ESP32 (FreeRTOS task + hardware serial)");
 #endif

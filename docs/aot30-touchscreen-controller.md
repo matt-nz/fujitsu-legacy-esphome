@@ -101,18 +101,17 @@ stateDiagram-v2
 5. Mount, connect, and watch `Master Controller Status`, `Master Last Command` and `Unit Running` for a day.
 6. Time the unit's shutdown after polling stops once the compressor has been running a while (the 1 minute was measured with it off).
 
-## 5. The core 0 question, and the better fix
+## 5. Task scheduling and the better fix
 
-The screen is drawn by the ESPHome main loop on core 1, and the bus task busy-waits on core 1 for 87 ms of every 247 ms poll cycle (166 ms for a setting), so the UI
-would stutter. Options, in order of effort:
+On dual-core ESP32 targets, the bus task is pinned to core 1, where the ESPHome main loop also runs. Its transmissions busy-wait for up to 87 ms per poll cycle (166 ms for a setting), which can make a screen UI stutter. On single-core targets, the task uses no affinity and shares the CPU; the busy-wait can then delay the main loop and other lower-priority work, including WiFi. Options, in order of effort:
 
 | Option | Work | Risk |
 |---|---|---|
-| Pin the bus task to core 0 | One line (the core argument of `xTaskCreatePinnedToCore` in `Aot30Climate.cpp`) | Core 0 normally runs the WiFi stack. A busy-wait at top priority could starve WiFi for up to 166 ms at a time, and at a lower priority WiFi activity could jitter the cell timing and trigger read-back aborts. **Worth a 10-minute trial, not a certainty.** Untested. |
+| Pin the bus task to core 0 (dual-core only) | One line (the core argument of `xTaskCreatePinnedToCore` in `Aot30Climate.cpp`) | Core 0 normally runs the WiFi stack. A busy-wait at top priority could starve WiFi for up to 166 ms at a time, and at a lower priority WiFi activity could jitter the cell timing and trigger read-back aborts. **Worth a 10-minute trial, not a certainty.** Untested. |
 | A hardware timer (gptimer) interrupt toggles the pin at the precomputed edge times | A few hours | The CPU is free between edges; interrupt latency is small unless flash operations disable the cache. Untested. |
-| **RMT (recommended)** | Half a day to a day, plus testing | The ESP32's RMT peripheral sends the precomputed pulse train with microsecond timing and no CPU, so nothing stutters on either core. The longest pulse is 15.8 ms, which fits an RMT symbol. The read-back would become a post-message comparison of captured edges instead of a per-cell check. It is also step 2 of the bridge plan, so it is not wasted. |
+| **RMT (recommended)** | Half a day to a day, plus testing | The ESP32's RMT peripheral sends the precomputed pulse train with microsecond timing and no CPU, so the main loop does not wait on transmissions. The longest pulse is 15.8 ms, which fits an RMT symbol. The read-back would become a post-message comparison of captured edges instead of a per-cell check. It is also step 2 of the bridge plan, so it is not wasted. |
 
-Suggested order: try core 0 for ten minutes while watching for `read-back mismatch` and WiFi drops; if either appears, do RMT.
+On dual-core targets, try core 0 for ten minutes while watching for `read-back mismatch` and WiFi drops; if either appears, do RMT. On single-core targets, changing affinity cannot isolate the busy-wait, so RMT is the option that avoids CPU contention.
 
 ## 6. What is not decided
 
