@@ -38,14 +38,20 @@ void Aot30Climate::setup() {
 
   this->bus_.set_debug(this->debug_);
   this->bus_.set_remote_relay(this->relay_pin_, this->relay_inverted_);  // connect() drives it to "remote connected"
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+  this->bus_.connect(&Serial1, this->rx_pin_, this->tx_pin_);
+  ESP_LOGI(TAG, "AOT30 bus on Serial1, rx=GPIO%d tx=GPIO%d%s", this->rx_pin_, this->tx_pin_,
+           this->relay_pin_ >= 0 ? " (remote relay configured: takeover mode available)" : "");
+#else
   this->bus_.connect(&Serial2, this->rx_pin_, this->tx_pin_);
   ESP_LOGI(TAG, "AOT30 bus on Serial2, rx=GPIO%d tx=GPIO%d%s", this->rx_pin_, this->tx_pin_,
            this->relay_pin_ >= 0 ? " (remote relay configured: takeover mode available)" : "");
+#endif
 
   xTaskCreatePinnedToCore(aot30_bus_task, "Aot30Bus", 10000, (void *) this, configMAX_PRIORITIES - 1,
                           &(this->task_handle_), 1);
 #else
-  ESP_LOGE(TAG, "fujitsu_aot30 requires an ESP32 (FreeRTOS task + Serial2)");
+  ESP_LOGE(TAG, "fujitsu_aot30 requires an ESP32 (FreeRTOS task + hardware serial)");
 #endif
 }
 

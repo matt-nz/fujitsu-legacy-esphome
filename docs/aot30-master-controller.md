@@ -30,6 +30,7 @@ Cutting power alone is therefore not sufficient. See the
 
 Use [`aot30.yaml`](../aot30.yaml) with
 [`components/fujitsu_aot30/`](../components/fujitsu_aot30/) next to it.
+The component uses Serial1 on ESP32-C3 and Serial2 on other ESP32 targets;
 RX defaults to GPIO16 and TX to GPIO17 through a LIN transceiver.
 The example uses INFO logging with raw bus logging disabled (`debug: false`).
 Command, acknowledgement, warning and error messages remain enabled. Set

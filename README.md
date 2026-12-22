@@ -58,7 +58,7 @@ component block: it also defines the Master Controller switch and web controls.
 | Setting | Template default / action |
 |---|---|
 | Device | `aircon`, ESP32 `esp32dev`, Arduino framework; adjust for your board |
-| Bus pins | `rx_pin: 16` from transceiver RXD; `tx_pin: 17` to transceiver TXD |
+| Bus UART and pins | Serial1 on ESP32-C3, Serial2 on other ESP32 targets; `rx_pin: 16` from transceiver RXD; `tx_pin: 17` to transceiver TXD |
 | Setpoint range | Home Assistant climate controls use 18-30°C in 1°C steps; target temperature and fan speed can be staged while Off, then applied when a compatible mode is selected |
 | Master Controller | `RESTORE_DEFAULT_OFF`: first boot is passive; once enabled, restores On across reboots. An intentional Off is also saved |
 | Relay takeover | Leave unconfigured during passive bring-up. Later set `remote_relay_pin` and `remote_relay_inverted` to match your driver; HA commands can then trigger transmission even with the master switch Off |
