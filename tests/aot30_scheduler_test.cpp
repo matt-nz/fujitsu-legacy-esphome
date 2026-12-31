@@ -130,6 +130,17 @@ int main() {
   mirror.observe_unit_running(true);   // and later follows it back on (a person used a remote)
   CHECK(mirror.running());
 
+  // Fan Only has no compressor run flag, but the unit still needs running polls to keep the fan active.
+  Scheduler fan;
+  fan.start(0);
+  CHECK(fan.queue_setting(Mode::FAN, Fan::FAN_HIGH, 16, false));
+  run(fan, 0, 3000);
+  CHECK(fan.running());
+  fan.observe_unit_running(false);
+  Action fan_poll;
+  CHECK(fan.due(3000 + Scheduler::kPollPeriodMs, &fan_poll));
+  CHECK(fan_poll.running);
+
   // After stop() nothing is due.
   s.stop();
   CHECK(!s.due(100000, &a));

@@ -37,6 +37,7 @@ class Scheduler {
     active_ = true;
     running_ = false;
     awaiting_confirm_ = false;
+    keep_running_ = false;
     script_len_ = 0;
     script_pos_ = 0;
     next_poll_ms_ = now_ms;
@@ -51,9 +52,12 @@ class Scheduler {
   // follow the unit, and after a queued on/off change the commanded value is kept until the unit's reply agrees.
   void observe_unit_running(bool running) {
     if (awaiting_confirm_) {
-      if (running == running_) {
+      if (running == running_ || keep_running_) {
         awaiting_confirm_ = false;
       }
+      return;
+    }
+    if (keep_running_) {
       return;
     }
     running_ = running;
@@ -94,6 +98,7 @@ class Scheduler {
     next_poll_ms_ += kSettingExtraDelayMs;
     after_running_ = true;
     awaiting_confirm_ = true;
+    keep_running_ = mode == Mode::FAN;
     return true;
   }
 
@@ -116,6 +121,7 @@ class Scheduler {
     t0_set_ = false;
     after_running_ = false;
     awaiting_confirm_ = true;
+    keep_running_ = false;
     return true;
   }
 
@@ -176,6 +182,7 @@ class Scheduler {
   bool running_ = false;
   bool after_running_ = false;
   bool awaiting_confirm_ = false;
+  bool keep_running_ = false;
   bool t0_set_ = false;
   uint32_t t0_ms_ = 0;
   uint32_t next_poll_ms_ = 0;
