@@ -222,7 +222,7 @@ void Aot30Climate::control(const climate::ClimateCall &call) {
     ESP_LOGW(TAG, "Climate command ignored: turn on the Master Controller (wired remote disconnected) first");
     return;
   }
-  fuji_aot30::Target target = master ? this->bus_.last_target() : this->current_target_();
+  fuji_aot30::Target target = this->current_target_();
 
   if (call.get_mode().has_value()) {
     switch (call.get_mode().value()) {
