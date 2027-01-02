@@ -27,10 +27,23 @@
     font-size: 28px;
     font-weight: bold;
   }
+  #columns {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 24px 0;
+    margin: 16px -24px 0;
+  }
+  #columns td {
+    vertical-align: top;
+    padding: 0;
+  }
   .label {
     font-size: 22px;
     font-weight: bold;
-    margin: 18px 0 8px;
+    margin: 0 0 8px;
+  }
+  .label.fan {
+    margin-top: 18px;
   }
   table.row {
     width: 100%;
@@ -39,10 +52,10 @@
     margin: 0 -16px;
   }
   table.row td {
-    padding: 0;
+    padding: 0 0 16px;
     text-align: center;
   }
-  button, .tile {
+  button {
     box-sizing: border-box;
     background: #ffffff;
     color: #000000;
@@ -55,15 +68,22 @@
     background: #000000;
     color: #ffffff;
   }
+  #target-display {
+    height: 280px;
+    line-height: 280px;
+    font-size: 120px;
+    font-weight: bold;
+    text-align: center;
+  }
   .btn-mode {
     height: 168px;
-    font-size: 22px;
+    font-size: 18px;
   }
   .btn-mode svg {
     display: block;
-    margin: 18px auto 8px;
-    width: 44px;
-    height: 44px;
+    margin: 28px auto 8px;
+    width: 36px;
+    height: 36px;
   }
   .btn-mode.active svg,
   .btn-eco.active svg {
@@ -73,30 +93,22 @@
     fill: #ffffff;
   }
   .btn-fan {
-    height: 128px;
+    height: 150px;
     font-size: 28px;
   }
-  .btn-temp, .tile, .btn-eco {
-    height: 220px;
-  }
   .btn-temp {
-    font-size: 64px;
-  }
-  .tile {
-    font-size: 84px;
-    line-height: 212px;
+    height: 132px;
+    font-size: 56px;
   }
   .btn-eco {
-    font-size: 24px;
+    height: 120px;
+    font-size: 22px;
   }
   .btn-eco svg {
     display: block;
-    margin: 48px auto 8px;
-    width: 40px;
-    height: 40px;
-  }
-  .btn-eco.active svg {
-    stroke: #ffffff;
+    margin: 16px auto 6px;
+    width: 36px;
+    height: 36px;
   }
   #msg {
     height: 36px;
@@ -111,32 +123,42 @@
 <body>
 <div id="page">
   <div id="header">HEAT PUMP&nbsp;&nbsp;&nbsp;Room <span id="current-temp">--</span>&deg;&nbsp;&nbsp;&nbsp;<span id="extra-text"></span></div>
-  <div class="label">MODE</div>
-  <table class="row">
+  <table id="columns">
     <tr>
-      <td width="20%"><button id="m-off" class="btn-mode" onclick="setMode('off')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="5"><circle cx="32" cy="34" r="16"/><rect x="29" y="8" width="6" height="22" rx="2" fill="#000" stroke="none"/></svg>OFF</button></td>
-      <td width="20%"><button id="m-auto" class="btn-mode" onclick="setMode('auto')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"><path d="M18 24c4-10 24-10 28 0"/><path d="M42 16l8 8-10 3" fill="#000" stroke="none"/><path d="M46 40c-4 10-24 10-28 0"/><path d="M22 48l-8-8 10-3" fill="#000" stroke="none"/></svg>AUTO</button></td>
-      <td width="20%"><button id="m-cool" class="btn-mode" onclick="setMode('cool')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"><path d="M32 8v48"/><path d="M12 20l40 24"/><path d="M12 44l40-24"/></svg>COOL</button></td>
-      <td width="20%"><button id="m-fan_only" class="btn-mode" onclick="setMode('fan_only')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="4"/><path d="M32 27c-1-9 5-17 14-16 2 8-4 15-12 17"/><path d="M37 32c9-1 17 5 16 14-8 2-15-4-17-12"/><path d="M32 37c1 9-5 17-14 16-2-8 4-15 12-17"/><path d="M27 32c-9 1-17-5-16-14 8-2 15 4 17 12"/></svg>FAN</button></td>
-      <td width="20%"><button id="m-heat" class="btn-mode" onclick="setMode('heat')"><svg viewBox="0 0 64 64"><path d="M33 6c2 10-8 14-8 24 0 5 3 8 7 8 1-6 6-8 6-14 6 6 12 12 12 20 0 10-8 16-18 16S14 54 14 44c0-12 10-18 12-28 3 6 5 8 7 10 1-6 0-12 0-20z" fill="#000"/></svg>HEAT</button></td>
-    </tr>
-  </table>
-  <div class="label">FAN SPEED</div>
-  <table class="row">
-    <tr>
-      <td width="25%"><button id="f-auto" class="btn-fan" onclick="setFan('auto')">AUTO</button></td>
-      <td width="25%"><button id="f-low" class="btn-fan" onclick="setFan('low')">LOW</button></td>
-      <td width="25%"><button id="f-medium" class="btn-fan" onclick="setFan('medium')">MED</button></td>
-      <td width="25%"><button id="f-high" class="btn-fan" onclick="setFan('high')">HIGH</button></td>
-    </tr>
-  </table>
-  <div class="label">TARGET</div>
-  <table class="row">
-    <tr>
-      <td width="25%"><button class="btn-temp" onclick="changeTemp(-1)">&minus;</button></td>
-      <td width="25%"><div class="tile" id="target-display">--&deg;</div></td>
-      <td width="25%"><button class="btn-temp" onclick="changeTemp(1)">+</button></td>
-      <td width="25%"><button id="p-eco" class="btn-eco" onclick="toggleEco()"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="5"><path d="M14 40c0-16 14-28 36-30-2 22-14 36-30 36-4 0-6-2-6-6z"/><path d="M20 46c8-10 16-18 28-26" stroke-width="4" stroke-linecap="round"/></svg>ECO</button></td>
+      <td width="38%">
+        <div class="label">TARGET</div>
+        <div id="target-display">--&deg;</div>
+        <table class="row">
+          <tr>
+            <td width="50%"><button class="btn-temp" onclick="changeTemp(-1)">&minus;</button></td>
+            <td width="50%"><button class="btn-temp" onclick="changeTemp(1)">+</button></td>
+          </tr>
+        </table>
+        <button id="p-eco" class="btn-eco" onclick="toggleEco()"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="5"><path d="M14 40c0-16 14-28 36-30-2 22-14 36-30 36-4 0-6-2-6-6z"/><path d="M20 46c8-10 16-18 28-26" stroke-width="4" stroke-linecap="round"/></svg>ECO</button>
+      </td>
+      <td width="62%">
+        <div class="label">MODE</div>
+        <table class="row">
+          <tr>
+            <td width="20%"><button id="m-off" class="btn-mode" onclick="setMode('off')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="5"><circle cx="32" cy="34" r="16"/><rect x="29" y="8" width="6" height="22" rx="2" fill="#000" stroke="none"/></svg>OFF</button></td>
+            <td width="20%"><button id="m-auto" class="btn-mode" onclick="setMode('auto')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"><path d="M18 24c4-10 24-10 28 0"/><path d="M42 16l8 8-10 3" fill="#000" stroke="none"/><path d="M46 40c-4 10-24 10-28 0"/><path d="M22 48l-8-8 10-3" fill="#000" stroke="none"/></svg>AUTO</button></td>
+            <td width="20%"><button id="m-cool" class="btn-mode" onclick="setMode('cool')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"><path d="M32 8v48"/><path d="M12 20l40 24"/><path d="M12 44l40-24"/></svg>COOL</button></td>
+            <td width="20%"><button id="m-fan_only" class="btn-mode" onclick="setMode('fan_only')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="4"/><path d="M32 27c-1-9 5-17 14-16 2 8-4 15-12 17"/><path d="M37 32c9-1 17 5 16 14-8 2-15-4-17-12"/><path d="M32 37c1 9-5 17-14 16-2-8 4-15 12-17"/><path d="M27 32c-9 1-17-5-16-14 8-2 15 4 17 12"/></svg>FAN</button></td>
+            <td width="20%"><button id="m-heat" class="btn-mode" onclick="setMode('heat')"><svg viewBox="0 0 64 64"><path d="M33 6c2 10-8 14-8 24 0 5 3 8 7 8 1-6 6-8 6-14 6 6 12 12 12 20 0 10-8 16-18 16S14 54 14 44c0-12 10-18 12-28 3 6 5 8 7 10 1-6 0-12 0-20z" fill="#000"/></svg>HEAT</button></td>
+          </tr>
+        </table>
+        <div class="label fan">FAN SPEED</div>
+        <table class="row">
+          <tr>
+            <td width="50%"><button id="f-auto" class="btn-fan" onclick="setFan('auto')">AUTO</button></td>
+            <td width="50%"><button id="f-low" class="btn-fan" onclick="setFan('low')">LOW</button></td>
+          </tr>
+          <tr>
+            <td><button id="f-medium" class="btn-fan" onclick="setFan('medium')">MED</button></td>
+            <td><button id="f-high" class="btn-fan" onclick="setFan('high')">HIGH</button></td>
+          </tr>
+        </table>
+      </td>
     </tr>
   </table>
   <div id="msg">Connecting...</div>

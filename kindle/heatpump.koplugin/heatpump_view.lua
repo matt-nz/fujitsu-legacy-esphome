@@ -202,29 +202,6 @@ function HeatpumpView:row(buttons, widths, gap)
     return row
 end
 
-function HeatpumpView:info_tile(text, width, height, font_size)
-    return FrameContainer:new{
-        background = WHITE,
-        color = BLACK,
-        bordersize = 4,
-        padding = 8,
-        margin = 0,
-        width = width,
-        height = height,
-        CenterContainer:new{
-            dimen = Geom:new{
-                w = width - 24,
-                h = height - 24,
-            },
-            TextWidget:new{
-                text = text,
-                face = face(font_size or 72),
-                bold = true,
-            },
-        },
-    }
-end
-
 function HeatpumpView:header_text()
     local parts = { "HEAT PUMP" }
     if self.room then
@@ -243,11 +220,33 @@ function HeatpumpView:header_text()
     return table.concat(parts, "    ")
 end
 
+function HeatpumpView:grid(buttons, columns, gap)
+    local rows = VerticalGroup:new{ align = "center" }
+    local row
+    for i, button in ipairs(buttons) do
+        if (i - 1) % columns == 0 then
+            if row then
+                table.insert(rows, row)
+                table.insert(rows, VerticalSpan:new{ width = gap })
+            end
+            row = HorizontalGroup:new{ align = "center" }
+        elseif row then
+            table.insert(row, HorizontalSpan:new{ width = gap })
+        end
+        table.insert(row, button)
+    end
+    if row then
+        table.insert(rows, row)
+    end
+    return rows
+end
+
 function HeatpumpView:build()
     local width = Screen:getWidth()
     local height = Screen:getHeight()
     local margin = 32
     local gap = 16
+    local col_gap = 24
     local inner_w = width - (margin * 2)
     local inner_h = height - (margin * 2)
     local header_h = 68
@@ -255,13 +254,19 @@ function HeatpumpView:build()
     local label_h = 34
     local label_gap = 8
     local section_gap = 18
-    local leftover = inner_h - header_h - footer_h - gap - ((label_h + label_gap) * 3) - (section_gap * 2)
-    if leftover < 360 then
-        leftover = 360
+    local left_w = 500
+    local right_w = inner_w - left_w - col_gap
+    local body_h = inner_h - header_h - footer_h - gap
+    local right_fixed = (label_h + label_gap) * 2 + section_gap + gap
+    local right_free = body_h - right_fixed
+    local mode_h = math.floor(right_free * 0.38)
+    local fan_h = math.floor((right_free - mode_h - gap) / 2)
+    local temp_h = 132
+    local eco_h = 120
+    local target_h = body_h - label_h - label_gap - temp_h - eco_h - (section_gap * 2)
+    if target_h < 160 then
+        target_h = 160
     end
-    local mode_h = math.floor(leftover * 0.34)
-    local fan_h = math.floor(leftover * 0.28)
-    local target_h = leftover - mode_h - fan_h
 
     self.dimen = Geom:new{ x = 0, y = 0, w = width, h = height }
     self.ges_events = {
@@ -298,14 +303,14 @@ function HeatpumpView:build()
         },
     }
 
-    local mode_widths = split_widths(inner_w, #MODE_BUTTONS, gap)
+    local mode_widths = split_widths(right_w, #MODE_BUTTONS, gap)
     local mode_buttons = {}
     for i, item in ipairs(MODE_BUTTONS) do
         table.insert(mode_buttons, self:button{
             text = item.label,
             icon = item.icon,
-            icon_size = 44,
-            font_size = 22,
+            icon_size = 36,
+            font_size = 18,
             width = mode_widths[i],
             height = mode_h,
             selected = self.mode == item.id,
@@ -315,13 +320,13 @@ function HeatpumpView:build()
         })
     end
 
-    local fan_widths = split_widths(inner_w, #FAN_BUTTONS, gap)
+    local fan_widths = split_widths(right_w, 2, gap)
     local fan_buttons = {}
     for i, item in ipairs(FAN_BUTTONS) do
         table.insert(fan_buttons, self:button{
             text = item.label,
             font_size = 28,
-            width = fan_widths[i],
+            width = fan_widths[((i - 1) % 2) + 1],
             height = fan_h,
             selected = self.fan == item.id,
             callback = function()
@@ -330,38 +335,50 @@ function HeatpumpView:build()
         })
     end
 
-    local target_widths = split_widths(inner_w, 4, gap)
-    local target_row = HorizontalGroup:new{
+    local temp_widths = split_widths(left_w, 2, gap)
+    local left = VerticalGroup:new{
         align = "center",
-        self:button{
-            text = "−",
-            width = target_widths[1],
-            height = target_h,
-            font_size = 64,
-            callback = function()
-                if self.on_temp then self.on_temp(-1) end
-            end,
+        self:label("TARGET", left_w),
+        VerticalSpan:new{ width = label_gap },
+        CenterContainer:new{
+            dimen = Geom:new{ w = left_w, h = target_h },
+            TextWidget:new{
+                text = string.format("%d°", self.target),
+                face = face(108),
+                bold = true,
+            },
         },
-        HorizontalSpan:new{ width = gap },
-        self:info_tile(string.format("%d°", self.target), target_widths[2], target_h, 84),
-        HorizontalSpan:new{ width = gap },
-        self:button{
-            text = "+",
-            width = target_widths[3],
-            height = target_h,
-            font_size = 64,
-            callback = function()
-                if self.on_temp then self.on_temp(1) end
-            end,
+        VerticalSpan:new{ width = section_gap },
+        HorizontalGroup:new{
+            align = "center",
+            self:button{
+                text = "−",
+                width = temp_widths[1],
+                height = temp_h,
+                font_size = 56,
+                callback = function()
+                    if self.on_temp then self.on_temp(-1) end
+                end,
+            },
+            HorizontalSpan:new{ width = gap },
+            self:button{
+                text = "+",
+                width = temp_widths[2],
+                height = temp_h,
+                font_size = 56,
+                callback = function()
+                    if self.on_temp then self.on_temp(1) end
+                end,
+            },
         },
-        HorizontalSpan:new{ width = gap },
+        VerticalSpan:new{ width = section_gap },
         self:button{
             text = "ECO",
             icon = "eco",
-            icon_size = 40,
-            width = target_widths[4],
-            height = target_h,
-            font_size = 24,
+            icon_size = 36,
+            width = left_w,
+            height = eco_h,
+            font_size = 22,
             selected = self.preset == "eco",
             callback = function()
                 if self.on_eco then self.on_eco() end
@@ -369,22 +386,30 @@ function HeatpumpView:build()
         },
     }
 
+    local right = VerticalGroup:new{
+        align = "left",
+        self:label("MODE", right_w),
+        VerticalSpan:new{ width = label_gap },
+        self:row(mode_buttons, mode_widths, gap),
+        VerticalSpan:new{ width = section_gap },
+        self:label("FAN SPEED", right_w),
+        VerticalSpan:new{ width = label_gap },
+        self:grid(fan_buttons, 2, gap),
+    }
+
+    local columns = HorizontalGroup:new{
+        align = "top",
+        left,
+        HorizontalSpan:new{ width = col_gap },
+        right,
+    }
+
     local status_text = self.status or ""
     local body = VerticalGroup:new{
         align = "center",
         CenterContainer:new{ dimen = Geom:new{ w = inner_w, h = header_h }, header },
         VerticalSpan:new{ width = gap },
-        self:label("MODE", inner_w),
-        VerticalSpan:new{ width = label_gap },
-        self:row(mode_buttons, mode_widths, gap),
-        VerticalSpan:new{ width = section_gap },
-        self:label("FAN SPEED", inner_w),
-        VerticalSpan:new{ width = label_gap },
-        self:row(fan_buttons, fan_widths, gap),
-        VerticalSpan:new{ width = section_gap },
-        self:label("TARGET", inner_w),
-        VerticalSpan:new{ width = label_gap },
-        target_row,
+        columns,
         CenterContainer:new{
             dimen = Geom:new{ w = inner_w, h = footer_h },
             TextWidget:new{
