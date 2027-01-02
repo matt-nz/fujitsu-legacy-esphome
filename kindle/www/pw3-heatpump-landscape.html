@@ -69,19 +69,19 @@
     color: #ffffff;
   }
   #target-display {
-    height: 220px;
-    line-height: 220px;
+    height: 168px;
+    line-height: 168px;
     font-size: 120px;
     font-weight: bold;
     text-align: center;
   }
   .btn-mode {
-    height: 220px;
+    height: 400px;
     font-size: 22px;
   }
   .btn-mode svg {
     display: block;
-    margin: 48px auto 8px;
+    margin: 138px auto 8px;
     width: 44px;
     height: 44px;
   }
@@ -95,8 +95,17 @@
     fill: #ffffff;
   }
   .btn-fan {
-    height: 110px;
+    height: 108px;
     font-size: 24px;
+  }
+  .btn-fan.muted {
+    color: #888888;
+    border-color: #aaaaaa;
+  }
+  .btn-fan.muted.active {
+    background: #888888;
+    color: #ffffff;
+    border-color: #888888;
   }
   .btn-temp {
     height: 120px;
@@ -153,12 +162,10 @@
         <div class="label fan">FAN SPEED</div>
         <table class="row">
           <tr>
-            <td width="50%"><button id="f-auto" class="btn-fan" onclick="setFan('auto')">AUTO</button></td>
-            <td width="50%"><button id="f-low" class="btn-fan" onclick="setFan('low')">LOW</button></td>
-          </tr>
-          <tr>
-            <td><button id="f-medium" class="btn-fan" onclick="setFan('medium')">MED</button></td>
-            <td><button id="f-high" class="btn-fan" onclick="setFan('high')">HIGH</button></td>
+            <td width="25%"><button id="f-auto" class="btn-fan" onclick="setFan('auto')">AUTO</button></td>
+            <td width="25%"><button id="f-low" class="btn-fan" onclick="setFan('low')">LOW</button></td>
+            <td width="25%"><button id="f-medium" class="btn-fan" onclick="setFan('medium')">MED</button></td>
+            <td width="25%"><button id="f-high" class="btn-fan" onclick="setFan('high')">HIGH</button></td>
           </tr>
         </table>
       </td>
@@ -260,6 +267,17 @@
         typeof attrs.current_temperature === "number" ? attrs.current_temperature.toFixed(1) : "--";
       setActive(["m-off", "m-auto", "m-cool", "m-fan_only", "m-heat"], "m-" + mode);
       setActive(["f-auto", "f-low", "f-medium", "f-high"], "f-" + fan);
+      var fanIds = ["f-auto", "f-low", "f-medium", "f-high"];
+      var fi, fanEl;
+      for (fi = 0; fi < fanIds.length; fi++) {
+        fanEl = document.getElementById(fanIds[fi]);
+        if (fanEl) {
+          fanEl.className = fanEl.className.replace(" muted", "");
+          if (mode === "off") {
+            fanEl.className += " muted";
+          }
+        }
+      }
       setActive(["p-eco"], isEco ? "p-eco" : "");
       setMsg("");
       refreshExtras();
@@ -292,7 +310,7 @@
   function toggleEco() { callService("set_preset_mode", { preset_mode: isEco ? "none" : "eco" }); }
 
   refreshState();
-  setInterval(refreshState, 30000);
+  setInterval(refreshState, 10000);
 </script>
 </body>
 </html>

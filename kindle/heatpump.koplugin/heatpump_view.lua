@@ -23,6 +23,8 @@ local Screen = Device.screen
 
 local BLACK = Blitbuffer.COLOR_BLACK
 local WHITE = Blitbuffer.COLOR_WHITE
+local GRAY = Blitbuffer.COLOR_GRAY
+local DARK_GRAY = Blitbuffer.COLOR_DARK_GRAY
 
 local MODE_BUTTONS = {
     { id = "auto", label = "AUTO", icon = "auto" },
@@ -85,6 +87,18 @@ function KioskButton:init()
 
     local fg = self.selected and WHITE or BLACK
     local bg = self.selected and BLACK or WHITE
+    local border = BLACK
+    if self.muted then
+        if self.selected then
+            fg = WHITE
+            bg = DARK_GRAY
+            border = DARK_GRAY
+        else
+            fg = DARK_GRAY
+            bg = WHITE
+            border = GRAY
+        end
+    end
     local bordersize = 4
     local padding = 8
     local inner_w = self.width - (padding * 2) - (bordersize * 2)
@@ -121,7 +135,7 @@ function KioskButton:init()
 
     self[1] = FrameContainer:new{
         background = bg,
-        color = BLACK,
+        color = border,
         bordersize = bordersize,
         padding = padding,
         margin = 0,
@@ -279,27 +293,6 @@ local function bold_text(text, size)
     }
 end
 
-function HeatpumpView:grid(buttons, columns, gap)
-    local rows = VerticalGroup:new{ align = "center" }
-    local row
-    for i, button in ipairs(buttons) do
-        if (i - 1) % columns == 0 then
-            if row then
-                table.insert(rows, row)
-                table.insert(rows, VerticalSpan:new{ width = gap })
-            end
-            row = HorizontalGroup:new{ align = "center" }
-        elseif row then
-            table.insert(row, HorizontalSpan:new{ width = gap })
-        end
-        table.insert(row, button)
-    end
-    if row then
-        table.insert(rows, row)
-    end
-    return rows
-end
-
 function HeatpumpView:build()
     local width = Screen:getWidth()
     local height = Screen:getHeight()
@@ -316,17 +309,16 @@ function HeatpumpView:build()
     local left_w = 500
     local right_w = inner_w - left_w - col_gap
     local body_h = inner_h - header_h - footer_h - gap
-    local right_fixed = (label_h + label_gap) * 2 + section_gap + gap
-    local right_free = body_h - right_fixed
-    local mode_h = math.floor(right_free * 0.52)
-    local fan_h = math.floor((right_free - mode_h - gap) / 2)
-    local temp_h = 120
-    local eco_h = 108
-    local off_h = 108
-    local target_h = body_h - label_h - label_gap - temp_h - eco_h - off_h - (section_gap * 3)
-    if target_h < 140 then
-        target_h = 140
-    end
+    local right_fixed = (label_h + label_gap) * 2 + section_gap
+    local fan_h = 120
+    local mode_h = body_h - right_fixed - fan_h
+    local target_h = 200
+    local temp_h = 150
+    local left_fixed = label_h + label_gap + target_h + temp_h + (section_gap * 3)
+    local left_buttons = body_h - left_fixed
+    local eco_h = math.floor(left_buttons / 2)
+    local off_h = left_buttons - eco_h
+    local fan_muted = self.mode == "off"
 
     self.dimen = Geom:new{ x = 0, y = 0, w = width, h = height }
     self.ges_events = {
@@ -395,15 +387,16 @@ function HeatpumpView:build()
         })
     end
 
-    local fan_widths = split_widths(right_w, 2, gap)
+    local fan_widths = split_widths(right_w, #FAN_BUTTONS, gap)
     local fan_buttons = {}
     for i, item in ipairs(FAN_BUTTONS) do
         table.insert(fan_buttons, self:button{
             text = item.label,
             font_size = 24,
-            width = fan_widths[((i - 1) % 2) + 1],
+            width = fan_widths[i],
             height = fan_h,
             selected = self.fan == item.id,
+            muted = fan_muted,
             callback = function()
                 if self.on_fan then self.on_fan(item.id) end
             end,
@@ -482,7 +475,7 @@ function HeatpumpView:build()
         VerticalSpan:new{ width = section_gap },
         self:label("FAN SPEED", right_w),
         VerticalSpan:new{ width = label_gap },
-        self:grid(fan_buttons, 2, gap),
+        self:row(fan_buttons, fan_widths, gap),
     }
 
     local columns = HorizontalGroup:new{

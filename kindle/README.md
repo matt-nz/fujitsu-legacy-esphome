@@ -20,6 +20,10 @@ After `dim_timeout_seconds` of inactivity the frontlight dims to `dim_level`.
 A tap restores the previous brightness. Set `dim_timeout_seconds = 0` in
 `settings/heatpump.lua` to disable auto-dim.
 
+While the panel is open it refreshes every `poll_seconds` (default 10).
+When the unit is off, the selected fan speed stays visible and the fan
+buttons are grayed.
+
 ## Files on the Kindle
 
 - `/mnt/us/koreader/` KOReader `kindlepw2` build for firmware 5.16.2
