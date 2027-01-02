@@ -33,6 +33,9 @@ static int g_uart_set_pin_calls = 0;
 static int g_uart_set_pin_port = -1;
 static int g_matrix_calls = 0;
 static int g_gpio_sets = 0;
+static bool g_inject_echo_on_tx = false;
+static HardwareSerial *g_echo_serial = nullptr;
+static const uint8_t kLoopbackPoll[] = {0x80, 0xD7, 0xEC, 0xF7, 0x80};
 
 unsigned long millis() { return static_cast<unsigned long>(g_now_us / 1000); }
 void delay(unsigned long ms) { g_now_us += static_cast<int64_t>(ms) * 1000; }
@@ -56,6 +59,10 @@ int gpio_get_level(int) { return g_rx_forced_low ? 0 : (g_loopback ? g_tx_level 
 int uart_set_pin(int port, int, int, int, int) {
   g_uart_set_pin_calls++;
   g_uart_set_pin_port = port;
+  // Real hardware loopback is already in the UART FIFO when TX finishes.
+  if (g_inject_echo_on_tx && g_echo_serial != nullptr) {
+    for (uint8_t b : kLoopbackPoll) g_echo_serial->rx.push_back(b);
+  }
   return 0;
 }
 void esp_rom_gpio_connect_out_signal(uint32_t, uint32_t, bool, bool) { g_matrix_calls++; }
@@ -593,6 +600,35 @@ int main() {
   CHECK(!log_has("invalid setting") && hp5.master_active());
   hp5.stop_master();
   advance(hp5, 10);
+
+  // 10. Own TX loopback must not be treated as a second remote if the bus task is late to the next pump.
+  // With no wired remote attached, two leaked polls currently stop the master; the unit then times out
+  // about a minute later, which matches a fan-only run that dies without a mode change.
+  static Bus hp6;
+  reset(serial, hp6);
+  hp6.set_dry_run(false);
+  g_echo_serial = &serial;
+  g_inject_echo_on_tx = true;
+  CHECK(hp6.start_master());
+  advance(hp6, 4000);
+  CHECK(hp6.master_state() == MS::RUNNING);
+  g_log.clear();
+  int leaked = 0;
+  for (int n = 0; n < 4 && hp6.master_active(); n++) {
+    int before = g_uart_set_pin_calls;
+    for (int i = 0; i < 400 && g_uart_set_pin_calls == before; i++) advance(hp6, 1);
+    CHECK(g_uart_set_pin_calls > before);
+    leaked++;
+    g_now_us += 40 * 1000;  // bus task delayed past the 25 ms ignore window
+    hp6.pump();
+  }
+  CHECK(leaked >= 2);
+  CHECK(hp6.master_active() && hp6.master_state() == MS::RUNNING);
+  CHECK(!log_has("giving it back"));
+  g_inject_echo_on_tx = false;
+  g_echo_serial = nullptr;
+  hp6.stop_master();
+  advance(hp6, 10);
 
   std::printf(failures ? "%d FAILURES\n" : "ALL PASSED\n", failures);
   return failures ? 1 : 0;

@@ -676,6 +676,9 @@ void Bus::master_step() {
   }
   scheduler_.sent(now);
   ignore_rx_until_ms_ = millis() + kOwnEchoMs;
+  // Discard the UART loopback now. The next pump can be more than kOwnEchoMs later, and those
+  // bytes would otherwise be parsed as a second wired remote and stop the master.
+  drain_rx();
   if (action.kind != Action::Kind::POLL) {
     ESP_LOGW(TAG, "Master: sent %s", what);
   }
