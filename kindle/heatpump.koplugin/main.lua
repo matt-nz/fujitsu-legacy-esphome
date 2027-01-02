@@ -34,6 +34,10 @@ local function load_settings()
         auto_open = false,
         min_temp = 18,
         max_temp = 30,
+        dim_timeout_seconds = 60,
+        dim_level = 2,
+        running_entity = "binary_sensor.house_heatpump_unit_running",
+        outdoor_entity = "sensor.outside_temperature",
     }
     local ok, loaded = pcall(dofile, settings_path())
     if ok and type(loaded) == "table" then
@@ -111,6 +115,7 @@ function Heatpump:prepare_display()
 end
 
 function Heatpump:restore_display()
+    self:stop_dimming(true)
     keep_awake(false)
     if self.previous_lock_rotation then
         G_reader_settings:saveSetting("lock_rotation", true)
@@ -119,6 +124,77 @@ function Heatpump:restore_display()
     end
     if self.previous_rotation and Screen:getRotationMode() ~= self.previous_rotation then
         UIManager:broadcastEvent(Event:new("SetRotationMode", self.previous_rotation))
+    end
+end
+
+function Heatpump:frontlight()
+    if not Device:hasFrontlight() then
+        return nil
+    end
+    return Device:getPowerDevice()
+end
+
+function Heatpump:restore_light()
+    local powerd = self:frontlight()
+    if not powerd or not self.dimmed then
+        return
+    end
+    if type(self.saved_intensity) == "number" then
+        powerd:setIntensity(self.saved_intensity)
+    end
+    self.dimmed = false
+end
+
+function Heatpump:dim_now()
+    local powerd = self:frontlight()
+    if not powerd or not self.panel then
+        return
+    end
+    local timeout = tonumber(self.settings.dim_timeout_seconds) or 0
+    if timeout <= 0 then
+        return
+    end
+    local current = powerd:frontlightIntensity()
+    local dim_level = tonumber(self.settings.dim_level) or 2
+    if dim_level < 0 then
+        dim_level = 0
+    end
+    if type(current) ~= "number" or current <= dim_level then
+        return
+    end
+    self.saved_intensity = current
+    powerd:setIntensity(dim_level)
+    self.dimmed = true
+end
+
+function Heatpump:schedule_dim()
+    if self.dim_task then
+        UIManager:unschedule(self.dim_task)
+        self.dim_task = nil
+    end
+    local timeout = tonumber(self.settings.dim_timeout_seconds) or 0
+    if timeout <= 0 or not self.panel then
+        return
+    end
+    self.dim_task = function()
+        self.dim_task = nil
+        self:dim_now()
+    end
+    UIManager:scheduleIn(timeout, self.dim_task)
+end
+
+function Heatpump:note_activity()
+    self:restore_light()
+    self:schedule_dim()
+end
+
+function Heatpump:stop_dimming(restore)
+    if self.dim_task then
+        UIManager:unschedule(self.dim_task)
+        self.dim_task = nil
+    end
+    if restore then
+        self:restore_light()
     end
 end
 
@@ -150,6 +226,28 @@ function Heatpump:pending_matches(mode, fan, preset, target)
     return true
 end
 
+function Heatpump:read_extra_state()
+    local extras = {}
+    local running_id = self.settings.running_entity
+    if type(running_id) == "string" and running_id ~= "" then
+        local running = self.ha:get_state(running_id)
+        if running and running.state == "on" then
+            extras.running = true
+        elseif running and running.state == "off" then
+            extras.running = false
+        end
+    end
+    local outdoor_id = self.settings.outdoor_entity
+    if type(outdoor_id) == "string" and outdoor_id ~= "" then
+        local outdoor = self.ha:get_state(outdoor_id)
+        local value = outdoor and tonumber(outdoor.state)
+        if value then
+            extras.outdoor = value
+        end
+    end
+    return extras
+end
+
 function Heatpump:refresh()
     if not self.panel then
         return
@@ -172,8 +270,7 @@ function Heatpump:refresh()
     if type(target) == "number" then
         target = math.floor(target + 0.5)
     end
-    local now = os.date("%H:%M:%S")
-    local status = "Updated " .. now
+    local status = ""
     if self.pending then
         if self:pending_matches(mode, fan, preset, target) or os.time() >= self.pending.expires then
             self.pending = nil
@@ -185,12 +282,15 @@ function Heatpump:refresh()
             status = self.pending.status or status
         end
     end
+    local extras = self:read_extra_state()
     self.panel:apply_state{
         mode = mode,
         fan = fan,
         preset = preset,
         target = target,
         room = attrs.current_temperature,
+        outdoor = extras.outdoor,
+        running = extras.running,
         status = status,
     }
 end
@@ -273,6 +373,9 @@ function Heatpump:openPanel()
             end
             self:restore_display()
         end,
+        on_activity = function()
+            self:note_activity()
+        end,
         on_refresh = function()
             self:ensure_wifi(function()
                 self:refresh()
@@ -346,6 +449,7 @@ function Heatpump:openPanel()
     UIManager:show(self.panel, "full")
     self.panel:set_status("Connecting...")
     self:schedule_poll()
+    self:schedule_dim()
     self:ensure_wifi(function()
         self:refresh()
     end)

@@ -8,121 +8,144 @@
   html, body {
     margin: 0;
     padding: 0;
+    width: 1448px;
+    height: 1072px;
     background: #ffffff;
     color: #000000;
     font-family: sans-serif;
+    overflow: hidden;
   }
-  table.page {
+  #page {
+    box-sizing: border-box;
     width: 1448px;
     height: 1072px;
-    border-collapse: collapse;
+    padding: 32px;
   }
-  td.page {
-    padding: 18px 24px;
-    vertical-align: top;
-  }
-  #status-bar {
+  #header {
+    height: 68px;
+    line-height: 68px;
     font-size: 28px;
-    border-bottom: 4px solid #000000;
-    padding-bottom: 10px;
-    margin-bottom: 12px;
-  }
-  #target-display {
-    font-size: 120px;
     font-weight: bold;
-    line-height: 1;
-    text-align: center;
-    margin: 8px 0 16px;
   }
-  table.controls {
+  .label {
+    font-size: 22px;
+    font-weight: bold;
+    margin: 18px 0 8px;
+  }
+  table.row {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 16px 0;
+    margin: 0 -16px;
   }
-  table.controls td {
-    padding: 8px;
+  table.row td {
+    padding: 0;
     text-align: center;
   }
-  button {
+  button, .tile {
+    box-sizing: border-box;
     background: #ffffff;
     color: #000000;
     border: 4px solid #000000;
     font-weight: bold;
     width: 100%;
-    border-radius: 6px;
+    border-radius: 0;
   }
   button.active {
     background: #000000;
     color: #ffffff;
   }
-  .btn-temp {
-    font-size: 54px;
-    padding: 28px 0;
+  .btn-mode {
+    height: 168px;
+    font-size: 22px;
   }
-  .btn-mode, .btn-fan, .btn-small {
+  .btn-mode svg {
+    display: block;
+    margin: 18px auto 8px;
+    width: 44px;
+    height: 44px;
+  }
+  .btn-mode.active svg,
+  .btn-eco.active svg {
+    stroke: #ffffff;
+  }
+  .btn-mode.active svg [fill="#000"] {
+    fill: #ffffff;
+  }
+  .btn-fan {
+    height: 128px;
     font-size: 28px;
-    padding: 22px 4px;
+  }
+  .btn-temp, .tile, .btn-eco {
+    height: 220px;
+  }
+  .btn-temp {
+    font-size: 64px;
+  }
+  .tile {
+    font-size: 84px;
+    line-height: 212px;
+  }
+  .btn-eco {
+    font-size: 24px;
+  }
+  .btn-eco svg {
+    display: block;
+    margin: 48px auto 8px;
+    width: 40px;
+    height: 40px;
+  }
+  .btn-eco.active svg {
+    stroke: #ffffff;
   }
   #msg {
-    font-size: 22px;
+    height: 36px;
+    line-height: 36px;
+    font-size: 20px;
+    font-weight: bold;
     text-align: center;
-    margin-top: 12px;
   }
 </style>
 <script src="pw3-config.js"></script>
 </head>
 <body>
-<table class="page">
-<tr>
-<td class="page">
-<div id="status-bar">
-  Mode: <strong id="mode-text">--</strong>
-  &nbsp;|&nbsp; Room: <strong id="current-temp">--</strong>&deg;C
-  &nbsp;|&nbsp; Fan: <strong id="fan-text">--</strong>
-  &nbsp;|&nbsp; Preset: <strong id="preset-text">--</strong>
+<div id="page">
+  <div id="header">HEAT PUMP&nbsp;&nbsp;&nbsp;Room <span id="current-temp">--</span>&deg;&nbsp;&nbsp;&nbsp;<span id="extra-text"></span></div>
+  <div class="label">MODE</div>
+  <table class="row">
+    <tr>
+      <td width="20%"><button id="m-off" class="btn-mode" onclick="setMode('off')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="5"><circle cx="32" cy="34" r="16"/><rect x="29" y="8" width="6" height="22" rx="2" fill="#000" stroke="none"/></svg>OFF</button></td>
+      <td width="20%"><button id="m-auto" class="btn-mode" onclick="setMode('auto')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"><path d="M18 24c4-10 24-10 28 0"/><path d="M42 16l8 8-10 3" fill="#000" stroke="none"/><path d="M46 40c-4 10-24 10-28 0"/><path d="M22 48l-8-8 10-3" fill="#000" stroke="none"/></svg>AUTO</button></td>
+      <td width="20%"><button id="m-cool" class="btn-mode" onclick="setMode('cool')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"><path d="M32 8v48"/><path d="M12 20l40 24"/><path d="M12 44l40-24"/></svg>COOL</button></td>
+      <td width="20%"><button id="m-fan_only" class="btn-mode" onclick="setMode('fan_only')"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="4"/><path d="M32 27c-1-9 5-17 14-16 2 8-4 15-12 17"/><path d="M37 32c9-1 17 5 16 14-8 2-15-4-17-12"/><path d="M32 37c1 9-5 17-14 16-2-8 4-15 12-17"/><path d="M27 32c-9 1-17-5-16-14 8-2 15 4 17 12"/></svg>FAN</button></td>
+      <td width="20%"><button id="m-heat" class="btn-mode" onclick="setMode('heat')"><svg viewBox="0 0 64 64"><path d="M33 6c2 10-8 14-8 24 0 5 3 8 7 8 1-6 6-8 6-14 6 6 12 12 12 20 0 10-8 16-18 16S14 54 14 44c0-12 10-18 12-28 3 6 5 8 7 10 1-6 0-12 0-20z" fill="#000"/></svg>HEAT</button></td>
+    </tr>
+  </table>
+  <div class="label">FAN SPEED</div>
+  <table class="row">
+    <tr>
+      <td width="25%"><button id="f-auto" class="btn-fan" onclick="setFan('auto')">AUTO</button></td>
+      <td width="25%"><button id="f-low" class="btn-fan" onclick="setFan('low')">LOW</button></td>
+      <td width="25%"><button id="f-medium" class="btn-fan" onclick="setFan('medium')">MED</button></td>
+      <td width="25%"><button id="f-high" class="btn-fan" onclick="setFan('high')">HIGH</button></td>
+    </tr>
+  </table>
+  <div class="label">TARGET</div>
+  <table class="row">
+    <tr>
+      <td width="25%"><button class="btn-temp" onclick="changeTemp(-1)">&minus;</button></td>
+      <td width="25%"><div class="tile" id="target-display">--&deg;</div></td>
+      <td width="25%"><button class="btn-temp" onclick="changeTemp(1)">+</button></td>
+      <td width="25%"><button id="p-eco" class="btn-eco" onclick="toggleEco()"><svg viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="5"><path d="M14 40c0-16 14-28 36-30-2 22-14 36-30 36-4 0-6-2-6-6z"/><path d="M20 46c8-10 16-18 28-26" stroke-width="4" stroke-linecap="round"/></svg>ECO</button></td>
+    </tr>
+  </table>
+  <div id="msg">Connecting...</div>
 </div>
-<div id="target-display">--&deg;</div>
-<table class="controls">
-  <tr>
-    <td width="50%"><button class="btn-temp" onclick="changeTemp(-1)">&minus;</button></td>
-    <td width="50%"><button class="btn-temp" onclick="changeTemp(1)">+</button></td>
-  </tr>
-  <tr>
-    <td colspan="2">
-      <table class="controls">
-        <tr>
-          <td width="20%"><button id="m-off" class="btn-mode" onclick="setMode('off')">OFF</button></td>
-          <td width="20%"><button id="m-auto" class="btn-mode" onclick="setMode('auto')">AUTO</button></td>
-          <td width="20%"><button id="m-heat" class="btn-mode" onclick="setMode('heat')">HEAT</button></td>
-          <td width="20%"><button id="m-cool" class="btn-mode" onclick="setMode('cool')">COOL</button></td>
-          <td width="20%"><button id="m-fan_only" class="btn-mode" onclick="setMode('fan_only')">FAN</button></td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2">
-      <table class="controls">
-        <tr>
-          <td width="25%"><button id="f-auto" class="btn-fan" onclick="setFan('auto')">AUTO</button></td>
-          <td width="25%"><button id="f-low" class="btn-fan" onclick="setFan('low')">LOW</button></td>
-          <td width="25%"><button id="f-medium" class="btn-fan" onclick="setFan('medium')">MED</button></td>
-          <td width="25%"><button id="f-high" class="btn-fan" onclick="setFan('high')">HIGH</button></td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-  <tr>
-    <td><button id="p-eco" class="btn-small" onclick="toggleEco()">ECO</button></td>
-    <td><button class="btn-small" onclick="refreshState()">REFRESH</button></td>
-  </tr>
-</table>
-<div id="msg">Connecting...</div>
-</td>
-</tr>
-</table>
 <script>
   var HA_URL = "";
   var ENTITY_ID = "climate.heatpump_fujitsu_heat_pump";
+  var RUNNING_ID = "binary_sensor.house_heatpump_unit_running";
+  var OUTDOOR_ID = "sensor.outside_temperature";
 
   function getQueryToken() {
     var match = window.location.search.match(/[?&]token=([^&]+)/);
@@ -163,10 +186,37 @@
     }
   }
 
+  function setMsg(text) {
+    document.getElementById("msg").innerHTML = text || "";
+  }
+
+  function refreshExtras() {
+    apiRequest("GET", "/api/states/" + RUNNING_ID, null, function (status, text) {
+      var running = "";
+      if (status === 200) {
+        var data = JSON.parse(text);
+        if (data.state === "on") running = "Running";
+        if (data.state === "off") running = "Idle";
+      }
+      apiRequest("GET", "/api/states/" + OUTDOOR_ID, null, function (ostatus, otext) {
+        var outdoor = "";
+        if (ostatus === 200) {
+          var odata = JSON.parse(otext);
+          var value = parseFloat(odata.state);
+          if (!isNaN(value)) outdoor = "Out " + value.toFixed(1) + "&deg;";
+        }
+        var bits = [];
+        if (outdoor) bits.push(outdoor);
+        if (running) bits.push(running);
+        document.getElementById("extra-text").innerHTML = bits.join("&nbsp;&nbsp;&nbsp;");
+      });
+    });
+  }
+
   function refreshState() {
     apiRequest("GET", "/api/states/" + ENTITY_ID, null, function (status, text) {
       if (status !== 200) {
-        document.getElementById("msg").innerHTML = "Error HTTP " + status;
+        setMsg("Error HTTP " + status);
         return;
       }
       var data = JSON.parse(text);
@@ -181,30 +231,24 @@
       } else {
         document.getElementById("target-display").innerHTML = "--&deg;";
       }
-      document.getElementById("mode-text").innerHTML = mode === "fan_only" ? "FAN" : mode.toUpperCase();
       document.getElementById("current-temp").innerHTML =
         typeof attrs.current_temperature === "number" ? attrs.current_temperature.toFixed(1) : "--";
-      document.getElementById("fan-text").innerHTML = fan.toUpperCase();
-      document.getElementById("preset-text").innerHTML = preset.toUpperCase();
-      setActive(["m-off", "m-auto", "m-heat", "m-cool", "m-fan_only"], "m-" + mode);
+      setActive(["m-off", "m-auto", "m-cool", "m-fan_only", "m-heat"], "m-" + mode);
       setActive(["f-auto", "f-low", "f-medium", "f-high"], "f-" + fan);
       setActive(["p-eco"], isEco ? "p-eco" : "");
-      var now = new Date();
-      var hh = ("0" + now.getHours()).slice(-2);
-      var mm = ("0" + now.getMinutes()).slice(-2);
-      var ss = ("0" + now.getSeconds()).slice(-2);
-      document.getElementById("msg").innerHTML = "Updated " + hh + ":" + mm + ":" + ss;
+      setMsg("");
+      refreshExtras();
     });
   }
 
   function callService(service, payload) {
     payload.entity_id = ENTITY_ID;
-    document.getElementById("msg").innerHTML = "Sending...";
+    setMsg("Sending...");
     apiRequest("POST", "/api/services/climate/" + service, payload, function (status) {
       if (status >= 200 && status < 300) {
         setTimeout(refreshState, 800);
       } else {
-        document.getElementById("msg").innerHTML = "Command failed (" + status + ")";
+        setMsg("Command failed (" + status + ")");
       }
     });
   }

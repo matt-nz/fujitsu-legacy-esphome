@@ -16,6 +16,10 @@ If scriptlets are installed, **Heat Pump** also appears in the library.
 The plugin rotates to landscape, keeps the screen awake, and opens the panel.
 A small × in the top-right corner leaves the panel.
 
+After `dim_timeout_seconds` of inactivity the frontlight dims to `dim_level`.
+A tap restores the previous brightness. Set `dim_timeout_seconds = 0` in
+`settings/heatpump.lua` to disable auto-dim.
+
 ## Files on the Kindle
 
 - `/mnt/us/koreader/` KOReader `kindlepw2` build for firmware 5.16.2
@@ -33,4 +37,5 @@ The original portrait page remains at
 
 A landscape browser page is at
 `http://192.168.2.51:8123/local/pw3-heatpump-landscape.html`.
-That page still shows the Kindle browser chrome.
+That page still shows the Kindle browser chrome, and it cannot dim the
+frontlight.
