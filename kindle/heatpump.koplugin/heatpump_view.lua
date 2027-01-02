@@ -315,14 +315,14 @@ function HeatpumpView:build()
     local temp_h = 120
     local eco_h = 84
     local off_h = 108
-    local right_fixed = (label_h + label_gap) * 2 + mode_h + fan_h
-    local right_space = math.max(0, body_h - right_fixed)
-    local mode_top_space = math.floor(right_space / 2)
-    local mode_bot_space = right_space - mode_top_space
-    local left_fixed = label_h + label_gap + target_h + temp_h + eco_h + off_h + (section_gap * 3)
-    local left_space = math.max(0, body_h - left_fixed)
-    local left_top_space = math.floor(left_space * 0.38)
-    local left_mid_space = left_space - left_top_space
+    local left_primary = label_h + label_gap + target_h + section_gap + temp_h
+    local right_primary = label_h + label_gap + mode_h
+    local primary_h = math.max(left_primary, right_primary)
+    local bottom_h = eco_h + section_gap + off_h
+    local free_h = math.max(0, body_h - primary_h - bottom_h)
+    local top_space = math.floor(free_h * 0.42)
+    local left_mid_space = body_h - top_space - left_primary - bottom_h
+    local right_mid_space = body_h - top_space - right_primary - bottom_h
     local fan_muted = self.mode == "off"
     local eco_muted = self.mode == "fan_only"
 
@@ -412,7 +412,7 @@ function HeatpumpView:build()
     local temp_widths = split_widths(left_w, 2, gap)
     local left = VerticalGroup:new{
         align = "center",
-        VerticalSpan:new{ width = left_top_space },
+        VerticalSpan:new{ width = top_space },
         self:label("TARGET", left_w),
         VerticalSpan:new{ width = label_gap },
         CenterContainer:new{
@@ -477,13 +477,20 @@ function HeatpumpView:build()
 
     local right = VerticalGroup:new{
         align = "left",
-        VerticalSpan:new{ width = mode_top_space },
+        VerticalSpan:new{ width = top_space },
         self:label("MODE", right_w),
         VerticalSpan:new{ width = label_gap },
         self:row(mode_buttons, mode_widths, gap),
-        VerticalSpan:new{ width = mode_bot_space },
-        self:label("FAN SPEED", right_w),
-        VerticalSpan:new{ width = label_gap },
+        VerticalSpan:new{ width = right_mid_space },
+        LeftContainer:new{
+            dimen = Geom:new{ w = right_w, h = eco_h },
+            TextWidget:new{
+                text = "FAN SPEED",
+                face = face(22),
+                bold = true,
+            },
+        },
+        VerticalSpan:new{ width = section_gap },
         self:row(fan_buttons, fan_widths, gap),
     }
 
