@@ -14,7 +14,7 @@ which takes over the screen, plus `heatpump.koplugin`.
 If scriptlets are installed, **Heat Pump** also appears in the library.
 
 The plugin rotates to landscape, keeps the screen awake, and opens the panel.
-A small × in the top-right corner leaves the panel.
+There is no close button. Long-press **HEAT PUMP** to leave the panel.
 
 After `dim_timeout_seconds` of inactivity the frontlight dims to `dim_level`.
 A tap restores the previous brightness. Set `dim_timeout_seconds = 0` in

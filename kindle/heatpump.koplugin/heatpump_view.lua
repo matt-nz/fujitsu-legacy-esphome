@@ -15,7 +15,6 @@ local HorizontalSpan = require("ui/widget/horizontalspan")
 local IconWidget = require("ui/widget/iconwidget")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LeftContainer = require("ui/widget/container/leftcontainer")
-local RightContainer = require("ui/widget/container/rightcontainer")
 local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
@@ -154,6 +153,59 @@ function KioskButton:paintTo(bb, x, y)
     InputContainer.paintTo(self, bb, x, y)
 end
 
+local TitleHold = InputContainer:extend{}
+
+function TitleHold:init()
+    self.width = self.width or 240
+    self.height = self.height or 56
+    self.dimen = Geom:new{ w = self.width, h = self.height }
+    self.ges_events = {
+        HoldExit = {
+            GestureRange:new{
+                ges = "hold",
+                range = self.dimen,
+            },
+        },
+        TapTitle = {
+            GestureRange:new{
+                ges = "tap",
+                range = self.dimen,
+            },
+        },
+    }
+    self[1] = LeftContainer:new{
+        dimen = Geom:new{ w = self.width, h = self.height },
+        TextWidget:new{
+            text = "HEAT PUMP",
+            face = face(28),
+            bold = true,
+        },
+    }
+end
+
+function TitleHold:onTapTitle()
+    if self.on_activity then
+        self.on_activity()
+    end
+    return true
+end
+
+function TitleHold:onHoldExit()
+    if self.on_activity then
+        self.on_activity()
+    end
+    if self.callback then
+        self.callback()
+    end
+    return true
+end
+
+function TitleHold:paintTo(bb, x, y)
+    self.dimen.x = x
+    self.dimen.y = y
+    InputContainer.paintTo(self, bb, x, y)
+end
+
 function HeatpumpView:init()
     self.mode = "off"
     self.fan = "auto"
@@ -202,7 +254,7 @@ function HeatpumpView:row(buttons, widths, gap)
 end
 
 function HeatpumpView:header_text()
-    local parts = { "HEAT PUMP" }
+    local parts = {}
     if self.room then
         table.insert(parts, string.format("Room  %.1f°", self.room))
     else
@@ -278,27 +330,25 @@ function HeatpumpView:build()
         },
     }
 
-    local header = HorizontalGroup:new{
-        align = "center",
-        LeftContainer:new{
-            dimen = Geom:new{ w = inner_w - 72, h = header_h },
+    local header = LeftContainer:new{
+        dimen = Geom:new{ w = inner_w, h = header_h },
+        HorizontalGroup:new{
+            align = "center",
+            TitleHold:new{
+                width = 240,
+                height = header_h,
+                on_activity = function()
+                    self:note_activity()
+                end,
+                callback = function()
+                    UIManager:close(self)
+                end,
+            },
+            HorizontalSpan:new{ width = 20 },
             TextWidget:new{
                 text = self:header_text(),
                 face = face(28),
                 bold = true,
-            },
-        },
-        RightContainer:new{
-            dimen = Geom:new{ w = 72, h = header_h },
-            self:button{
-                text = "×",
-                width = 56,
-                height = 56,
-                font_size = 32,
-                selected = false,
-                callback = function()
-                    UIManager:close(self)
-                end,
             },
         },
     }
