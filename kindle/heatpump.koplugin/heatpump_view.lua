@@ -51,7 +51,8 @@ local function face(size)
     return Font:getFace("cfont", size)
 end
 
-local PLUGIN_DIR = ((debug.getinfo(1, "S").source or ""):match("^@(.+)/[^/]+$")) or "."
+local PLUGIN_DIR = ((debug.getinfo(1, "S").source or ""):match("^@(.+)/[^/]+$"))
+    or "/mnt/us/koreader/plugins/heatpump.koplugin"
 
 local function icon_file(name, selected)
     local suffix = selected and "-on" or ""
@@ -59,6 +60,8 @@ local function icon_file(name, selected)
 end
 
 function KioskButton:init()
+    self.width = self.width or 120
+    self.height = self.height or 80
     self.dimen = Geom:new{ w = self.width, h = self.height }
     if self.callback then
         self.ges_events = {
@@ -157,9 +160,8 @@ function HeatpumpView:label(text, width)
     }
 end
 
-function HeatpumpView:grid(buttons, width, columns, button_h, gap)
+function HeatpumpView:grid(buttons, columns, gap)
     local rows = VerticalGroup:new{ align = "center" }
-    local button_w = math.floor((width - gap * (columns - 1)) / columns)
     local row
     for i, button in ipairs(buttons) do
         if (i - 1) % columns == 0 then
@@ -169,8 +171,6 @@ function HeatpumpView:grid(buttons, width, columns, button_h, gap)
             end
             row = HorizontalGroup:new{ align = "center" }
         end
-        button.width = button_w
-        button.height = button_h
         table.insert(row, button)
         if i % columns ~= 0 and i < #buttons then
             table.insert(row, HorizontalSpan:new{ width = gap })
@@ -290,6 +290,8 @@ function HeatpumpView:build()
         eco,
     }
 
+    local mode_w = math.floor((right_w - gap * 2) / 3)
+    local fan_w = math.floor((right_w - gap) / 2)
     local mode_buttons = {}
     for _, item in ipairs(MODE_BUTTONS) do
         table.insert(mode_buttons, self:button{
@@ -297,6 +299,8 @@ function HeatpumpView:build()
             icon = item.icon,
             icon_size = 40,
             font_size = 20,
+            width = mode_w,
+            height = 118,
             selected = self.mode == item.id,
             callback = function()
                 if self.on_mode then self.on_mode(item.id) end
@@ -309,6 +313,8 @@ function HeatpumpView:build()
         table.insert(fan_buttons, self:button{
             text = item.label,
             font_size = 24,
+            width = fan_w,
+            height = 92,
             selected = self.fan == item.id,
             callback = function()
                 if self.on_fan then self.on_fan(item.id) end
@@ -320,11 +326,11 @@ function HeatpumpView:build()
         align = "left",
         self:label("MODE", right_w),
         VerticalSpan:new{ width = 8 },
-        self:grid(mode_buttons, right_w, 3, 118, gap),
+        self:grid(mode_buttons, 3, gap),
         VerticalSpan:new{ width = 20 },
         self:label("FAN SPEED", right_w),
         VerticalSpan:new{ width = 8 },
-        self:grid(fan_buttons, right_w, 2, 92, gap),
+        self:grid(fan_buttons, 2, gap),
     }
 
     local columns = HorizontalGroup:new{
