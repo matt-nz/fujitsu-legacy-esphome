@@ -14,7 +14,7 @@ which takes over the screen, plus `heatpump.koplugin`.
 If scriptlets are installed, **Heat Pump** also appears in the library.
 
 The plugin rotates to landscape, keeps the screen awake, and opens the panel.
-Tap **CLOSE** to leave the panel.
+A small × in the top-right corner leaves the panel.
 
 ## Files on the Kindle
 

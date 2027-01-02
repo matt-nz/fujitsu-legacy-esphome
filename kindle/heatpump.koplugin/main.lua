@@ -122,6 +122,34 @@ function Heatpump:restore_display()
     end
 end
 
+local function mode_label(mode)
+    mode = tostring(mode or ""):lower()
+    if mode == "fan_only" then
+        return "FAN"
+    end
+    return string.upper(mode)
+end
+
+function Heatpump:pending_matches(mode, fan, preset, target)
+    local pending = self.pending
+    if not pending then
+        return true
+    end
+    if pending.mode and pending.mode ~= mode then
+        return false
+    end
+    if pending.fan and pending.fan ~= fan then
+        return false
+    end
+    if pending.preset and pending.preset ~= preset then
+        return false
+    end
+    if pending.target and pending.target ~= target then
+        return false
+    end
+    return true
+end
+
 function Heatpump:refresh()
     if not self.panel then
         return
@@ -137,14 +165,33 @@ function Heatpump:refresh()
         return
     end
     local attrs = state.attributes or {}
+    local mode = tostring(state.state or "off"):lower()
+    local fan = tostring(attrs.fan_mode or "auto"):lower()
+    local preset = tostring(attrs.preset_mode or "none"):lower()
+    local target = attrs.temperature
+    if type(target) == "number" then
+        target = math.floor(target + 0.5)
+    end
     local now = os.date("%H:%M:%S")
+    local status = "Updated " .. now
+    if self.pending then
+        if self:pending_matches(mode, fan, preset, target) or os.time() >= self.pending.expires then
+            self.pending = nil
+        else
+            mode = self.pending.mode or mode
+            fan = self.pending.fan or fan
+            preset = self.pending.preset or preset
+            target = self.pending.target or target
+            status = self.pending.status or status
+        end
+    end
     self.panel:apply_state{
-        mode = state.state,
-        fan = attrs.fan_mode,
-        preset = attrs.preset_mode,
-        target = attrs.temperature,
+        mode = mode,
+        fan = fan,
+        preset = preset,
+        target = target,
         room = attrs.current_temperature,
-        status = "Updated " .. now,
+        status = status,
     }
 end
 
@@ -162,18 +209,28 @@ function Heatpump:schedule_poll()
     UIManager:scheduleIn(self.settings.poll_seconds or 30, self.poll_task)
 end
 
+function Heatpump:schedule_confirm()
+    local delays = { 1, 3, 6, 10, 16 }
+    for _, delay in ipairs(delays) do
+        UIManager:scheduleIn(delay, function()
+            if self.panel then
+                self:refresh()
+            end
+        end)
+    end
+end
+
 function Heatpump:after_command(ok, err)
     if not self.panel then
         return
     end
     if not ok then
+        self.pending = nil
         self.panel:set_status(err or "Command failed")
+        self:refresh()
         return
     end
-    self.panel:set_status("Sending...")
-    UIManager:scheduleIn(1, function()
-        self:refresh()
-    end)
+    self:schedule_confirm()
 end
 
 function Heatpump:call(service, data)
@@ -229,24 +286,58 @@ function Heatpump:openPanel()
             if next_temp > self.settings.max_temp then
                 next_temp = self.settings.max_temp
             end
-            self.panel.target = next_temp
-            self.panel:set_status("Setting " .. next_temp .. " C")
+            self.pending = {
+                target = next_temp,
+                status = "Setting " .. next_temp .. "°",
+                expires = os.time() + 20,
+            }
+            self.panel:apply_state{
+                target = next_temp,
+                status = self.pending.status,
+            }
             self:ensure_wifi(function()
                 self:call("set_temperature", { temperature = next_temp })
             end)
         end,
         on_mode = function(mode)
+            self.pending = {
+                mode = mode,
+                status = "Setting " .. mode_label(mode),
+                expires = os.time() + 20,
+            }
+            self.panel:apply_state{
+                mode = mode,
+                status = self.pending.status,
+            }
             self:ensure_wifi(function()
                 self:call("set_hvac_mode", { hvac_mode = mode })
             end)
         end,
         on_fan = function(fan)
+            self.pending = {
+                fan = fan,
+                status = "Setting fan " .. string.upper(fan),
+                expires = os.time() + 20,
+            }
+            self.panel:apply_state{
+                fan = fan,
+                status = self.pending.status,
+            }
             self:ensure_wifi(function()
                 self:call("set_fan_mode", { fan_mode = fan })
             end)
         end,
         on_eco = function()
             local preset = (self.panel.preset == "eco") and "none" or "eco"
+            self.pending = {
+                preset = preset,
+                status = preset == "eco" and "Setting ECO" or "Clearing ECO",
+                expires = os.time() + 20,
+            }
+            self.panel:apply_state{
+                preset = preset,
+                status = self.pending.status,
+            }
             self:ensure_wifi(function()
                 self:call("set_preset_mode", { preset_mode = preset })
             end)
