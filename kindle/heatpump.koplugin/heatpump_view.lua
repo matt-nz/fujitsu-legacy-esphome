@@ -26,7 +26,6 @@ local BLACK = Blitbuffer.COLOR_BLACK
 local WHITE = Blitbuffer.COLOR_WHITE
 
 local MODE_BUTTONS = {
-    { id = "off", label = "OFF", icon = "off" },
     { id = "auto", label = "AUTO", icon = "auto" },
     { id = "cool", label = "COOL", icon = "cool" },
     { id = "fan_only", label = "FAN", icon = "fan" },
@@ -259,13 +258,14 @@ function HeatpumpView:build()
     local body_h = inner_h - header_h - footer_h - gap
     local right_fixed = (label_h + label_gap) * 2 + section_gap + gap
     local right_free = body_h - right_fixed
-    local mode_h = math.floor(right_free * 0.38)
+    local mode_h = math.floor(right_free * 0.52)
     local fan_h = math.floor((right_free - mode_h - gap) / 2)
-    local temp_h = 132
-    local eco_h = 120
-    local target_h = body_h - label_h - label_gap - temp_h - eco_h - (section_gap * 2)
-    if target_h < 160 then
-        target_h = 160
+    local temp_h = 120
+    local eco_h = 108
+    local off_h = 108
+    local target_h = body_h - label_h - label_gap - temp_h - eco_h - off_h - (section_gap * 3)
+    if target_h < 140 then
+        target_h = 140
     end
 
     self.dimen = Geom:new{ x = 0, y = 0, w = width, h = height }
@@ -309,8 +309,8 @@ function HeatpumpView:build()
         table.insert(mode_buttons, self:button{
             text = item.label,
             icon = item.icon,
-            icon_size = 36,
-            font_size = 18,
+            icon_size = 44,
+            font_size = 22,
             width = mode_widths[i],
             height = mode_h,
             selected = self.mode == item.id,
@@ -325,7 +325,7 @@ function HeatpumpView:build()
     for i, item in ipairs(FAN_BUTTONS) do
         table.insert(fan_buttons, self:button{
             text = item.label,
-            font_size = 28,
+            font_size = 24,
             width = fan_widths[((i - 1) % 2) + 1],
             height = fan_h,
             selected = self.fan == item.id,
@@ -382,6 +382,19 @@ function HeatpumpView:build()
             selected = self.preset == "eco",
             callback = function()
                 if self.on_eco then self.on_eco() end
+            end,
+        },
+        VerticalSpan:new{ width = section_gap },
+        self:button{
+            text = "OFF",
+            icon = "off",
+            icon_size = 36,
+            width = left_w,
+            height = off_h,
+            font_size = 22,
+            selected = self.mode == "off",
+            callback = function()
+                if self.on_mode then self.on_mode("off") end
             end,
         },
     }
