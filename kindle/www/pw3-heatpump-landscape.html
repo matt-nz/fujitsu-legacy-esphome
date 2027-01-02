@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1448, initial-scale=1.0, user-scalable=no">
+<title>Fujitsu Heat Pump Landscape</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+    color: #000000;
+    font-family: sans-serif;
+  }
+  table.page {
+    width: 1448px;
+    height: 1072px;
+    border-collapse: collapse;
+  }
+  td.page {
+    padding: 18px 24px;
+    vertical-align: top;
+  }
+  #status-bar {
+    font-size: 28px;
+    border-bottom: 4px solid #000000;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  #target-display {
+    font-size: 120px;
+    font-weight: bold;
+    line-height: 1;
+    text-align: center;
+    margin: 8px 0 16px;
+  }
+  table.controls {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  table.controls td {
+    padding: 8px;
+    text-align: center;
+  }
+  button {
+    background: #ffffff;
+    color: #000000;
+    border: 4px solid #000000;
+    font-weight: bold;
+    width: 100%;
+    border-radius: 6px;
+  }
+  button.active {
+    background: #000000;
+    color: #ffffff;
+  }
+  .btn-temp {
+    font-size: 54px;
+    padding: 28px 0;
+  }
+  .btn-mode, .btn-fan, .btn-small {
+    font-size: 28px;
+    padding: 22px 4px;
+  }
+  #msg {
+    font-size: 22px;
+    text-align: center;
+    margin-top: 12px;
+  }
+</style>
+<script src="pw3-config.js"></script>
+</head>
+<body>
+<table class="page">
+<tr>
+<td class="page">
+<div id="status-bar">
+  Mode: <strong id="mode-text">--</strong>
+  &nbsp;|&nbsp; Room: <strong id="current-temp">--</strong>&deg;C
+  &nbsp;|&nbsp; Fan: <strong id="fan-text">--</strong>
+  &nbsp;|&nbsp; Preset: <strong id="preset-text">--</strong>
+</div>
+<div id="target-display">--&deg;</div>
+<table class="controls">
+  <tr>
+    <td width="50%"><button class="btn-temp" onclick="changeTemp(-1)">&minus; 1</button></td>
+    <td width="50%"><button class="btn-temp" onclick="changeTemp(1)">+ 1</button></td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <table class="controls">
+        <tr>
+          <td width="20%"><button id="m-off" class="btn-mode" onclick="setMode('off')">OFF</button></td>
+          <td width="20%"><button id="m-auto" class="btn-mode" onclick="setMode('auto')">AUTO</button></td>
+          <td width="20%"><button id="m-heat" class="btn-mode" onclick="setMode('heat')">HEAT</button></td>
+          <td width="20%"><button id="m-cool" class="btn-mode" onclick="setMode('cool')">COOL</button></td>
+          <td width="20%"><button id="m-fan_only" class="btn-mode" onclick="setMode('fan_only')">FAN</button></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <table class="controls">
+        <tr>
+          <td width="25%"><button id="f-auto" class="btn-fan" onclick="setFan('auto')">AUTO</button></td>
+          <td width="25%"><button id="f-low" class="btn-fan" onclick="setFan('low')">LOW</button></td>
+          <td width="25%"><button id="f-medium" class="btn-fan" onclick="setFan('medium')">MED</button></td>
+          <td width="25%"><button id="f-high" class="btn-fan" onclick="setFan('high')">HIGH</button></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td><button id="p-eco" class="btn-small" onclick="toggleEco()">ECO</button></td>
+    <td><button class="btn-small" onclick="refreshState()">REFRESH</button></td>
+  </tr>
+</table>
+<div id="msg">Connecting...</div>
+</td>
+</tr>
+</table>
+<script>
+  var HA_URL = "";
+  var ENTITY_ID = "climate.heatpump_fujitsu_heat_pump";
+
+  function getQueryToken() {
+    var match = window.location.search.match(/[?&]token=([^&]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+  }
+
+  var TOKEN = (typeof HA_TOKEN === "string" && HA_TOKEN) ? HA_TOKEN : getQueryToken();
+  var currentTarget = 21;
+  var isEco = false;
+
+  function apiRequest(method, path, body, callback) {
+    if (!TOKEN || TOKEN === "YOUR_LONG_LIVED_TOKEN") {
+      document.getElementById("msg").innerHTML = "Missing HA token";
+      return;
+    }
+    var xhr = new XMLHttpRequest();
+    xhr.open(method, HA_URL + path, true);
+    xhr.setRequestHeader("Authorization", "Bearer " + TOKEN);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState === 4 && callback) {
+        callback(xhr.status, xhr.responseText);
+      }
+    };
+    xhr.send(body ? JSON.stringify(body) : null);
+  }
+
+  function setActive(ids, activeId) {
+    var i, el;
+    for (i = 0; i < ids.length; i++) {
+      el = document.getElementById(ids[i]);
+      if (el) {
+        el.className = el.className.replace(" active", "");
+        if (ids[i] === activeId) {
+          el.className += " active";
+        }
+      }
+    }
+  }
+
+  function refreshState() {
+    apiRequest("GET", "/api/states/" + ENTITY_ID, null, function (status, text) {
+      if (status !== 200) {
+        document.getElementById("msg").innerHTML = "Error HTTP " + status;
+        return;
+      }
+      var data = JSON.parse(text);
+      var attrs = data.attributes || {};
+      var mode = (data.state || "off").toLowerCase();
+      var fan = (attrs.fan_mode || "--").toLowerCase();
+      var preset = (attrs.preset_mode || "none").toLowerCase();
+      isEco = (preset === "eco");
+      if (typeof attrs.temperature === "number") {
+        currentTarget = Math.round(attrs.temperature);
+        document.getElementById("target-display").innerHTML = currentTarget + "&deg;";
+      } else {
+        document.getElementById("target-display").innerHTML = "--&deg;";
+      }
+      document.getElementById("mode-text").innerHTML = mode === "fan_only" ? "FAN" : mode.toUpperCase();
+      document.getElementById("current-temp").innerHTML =
+        typeof attrs.current_temperature === "number" ? attrs.current_temperature.toFixed(1) : "--";
+      document.getElementById("fan-text").innerHTML = fan.toUpperCase();
+      document.getElementById("preset-text").innerHTML = preset.toUpperCase();
+      setActive(["m-off", "m-auto", "m-heat", "m-cool", "m-fan_only"], "m-" + mode);
+      setActive(["f-auto", "f-low", "f-medium", "f-high"], "f-" + fan);
+      setActive(["p-eco"], isEco ? "p-eco" : "");
+      var now = new Date();
+      var hh = ("0" + now.getHours()).slice(-2);
+      var mm = ("0" + now.getMinutes()).slice(-2);
+      var ss = ("0" + now.getSeconds()).slice(-2);
+      document.getElementById("msg").innerHTML = "Updated " + hh + ":" + mm + ":" + ss;
+    });
+  }
+
+  function callService(service, payload) {
+    payload.entity_id = ENTITY_ID;
+    document.getElementById("msg").innerHTML = "Sending...";
+    apiRequest("POST", "/api/services/climate/" + service, payload, function (status) {
+      if (status >= 200 && status < 300) {
+        setTimeout(refreshState, 800);
+      } else {
+        document.getElementById("msg").innerHTML = "Command failed (" + status + ")";
+      }
+    });
+  }
+
+  function changeTemp(delta) {
+    var next = Math.round(currentTarget) + delta;
+    if (next < 18) next = 18;
+    if (next > 30) next = 30;
+    currentTarget = next;
+    document.getElementById("target-display").innerHTML = currentTarget + "&deg;";
+    callService("set_temperature", { temperature: next });
+  }
+
+  function setMode(mode) { callService("set_hvac_mode", { hvac_mode: mode }); }
+  function setFan(fan) { callService("set_fan_mode", { fan_mode: fan }); }
+  function toggleEco() { callService("set_preset_mode", { preset_mode: isEco ? "none" : "eco" }); }
+
+  refreshState();
+  setInterval(refreshState, 30000);
+</script>
+</body>
+</html>

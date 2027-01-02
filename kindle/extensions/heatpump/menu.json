@@ -1,0 +1,12 @@
+{
+	"items": [
+		{
+			"name": "Heat Pump",
+			"priority": 0,
+			"action": "bin/start.sh",
+			"exitmenu": true,
+			"refresh": false,
+			"internal": "status Starting heat pump panel"
+		}
+	]
+}

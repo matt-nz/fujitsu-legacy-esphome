@@ -12,3 +12,7 @@ _codeql_detected_source_root
 compile_log.txt
 upload_log.txt
 
+# Kindle heat-pump panel secrets
+kindle/**/*.token
+heatpump.token
+
