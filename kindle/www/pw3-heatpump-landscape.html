@@ -74,14 +74,17 @@
     font-size: 120px;
     font-weight: bold;
     text-align: center;
+    margin-top: 72px;
   }
   .btn-mode {
-    height: 400px;
+    height: 248px;
     font-size: 22px;
+    margin-top: 48px;
+    margin-bottom: 48px;
   }
   .btn-mode svg {
     display: block;
-    margin: 138px auto 8px;
+    margin: 72px auto 8px;
     width: 44px;
     height: 44px;
   }
@@ -111,10 +114,24 @@
     height: 120px;
     font-size: 56px;
   }
-  .btn-eco, .btn-off {
+  .btn-eco {
+    height: 84px;
+    font-size: 20px;
+    margin-top: 48px;
+  }
+  .btn-off {
     height: 108px;
     font-size: 22px;
     margin-top: 16px;
+  }
+  .btn-eco.muted {
+    color: #888888;
+    border-color: #aaaaaa;
+  }
+  .btn-eco.muted.active {
+    background: #888888;
+    color: #ffffff;
+    border-color: #888888;
   }
   .btn-eco svg, .btn-off svg {
     display: block;
@@ -279,6 +296,13 @@
         }
       }
       setActive(["p-eco"], isEco ? "p-eco" : "");
+      var ecoEl = document.getElementById("p-eco");
+      if (ecoEl) {
+        ecoEl.className = ecoEl.className.replace(" muted", "");
+        if (mode === "fan_only") {
+          ecoEl.className += " muted";
+        }
+      }
       setMsg("");
       refreshExtras();
     });

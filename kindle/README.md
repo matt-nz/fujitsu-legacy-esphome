@@ -22,7 +22,7 @@ A tap restores the previous brightness. Set `dim_timeout_seconds = 0` in
 
 While the panel is open it refreshes every `poll_seconds` (default 10).
 When the unit is off, the selected fan speed stays visible and the fan
-buttons are grayed.
+buttons are grayed. ECO is grayed in fan mode, where that preset does not apply.
 
 ## Files on the Kindle
 

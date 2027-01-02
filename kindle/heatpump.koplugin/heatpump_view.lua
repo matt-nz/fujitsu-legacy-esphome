@@ -309,16 +309,22 @@ function HeatpumpView:build()
     local left_w = 500
     local right_w = inner_w - left_w - col_gap
     local body_h = inner_h - header_h - footer_h - gap
-    local right_fixed = (label_h + label_gap) * 2 + section_gap
-    local fan_h = 120
-    local mode_h = body_h - right_fixed - fan_h
-    local target_h = 200
-    local temp_h = 150
-    local left_fixed = label_h + label_gap + target_h + temp_h + (section_gap * 3)
-    local left_buttons = body_h - left_fixed
-    local eco_h = math.floor(left_buttons / 2)
-    local off_h = left_buttons - eco_h
+    local mode_h = 248
+    local fan_h = 108
+    local target_h = 168
+    local temp_h = 120
+    local eco_h = 84
+    local off_h = 108
+    local right_fixed = (label_h + label_gap) * 2 + mode_h + fan_h
+    local right_space = math.max(0, body_h - right_fixed)
+    local mode_top_space = math.floor(right_space / 2)
+    local mode_bot_space = right_space - mode_top_space
+    local left_fixed = label_h + label_gap + target_h + temp_h + eco_h + off_h + (section_gap * 3)
+    local left_space = math.max(0, body_h - left_fixed)
+    local left_top_space = math.floor(left_space * 0.38)
+    local left_mid_space = left_space - left_top_space
     local fan_muted = self.mode == "off"
+    local eco_muted = self.mode == "fan_only"
 
     self.dimen = Geom:new{ x = 0, y = 0, w = width, h = height }
     self.ges_events = {
@@ -406,6 +412,7 @@ function HeatpumpView:build()
     local temp_widths = split_widths(left_w, 2, gap)
     local left = VerticalGroup:new{
         align = "center",
+        VerticalSpan:new{ width = left_top_space },
         self:label("TARGET", left_w),
         VerticalSpan:new{ width = label_gap },
         CenterContainer:new{
@@ -439,18 +446,19 @@ function HeatpumpView:build()
                 end,
             },
         },
-        VerticalSpan:new{ width = section_gap },
+        VerticalSpan:new{ width = left_mid_space },
         self:button{
             text = "ECO",
             icon = "eco",
-            icon_size = 36,
+            icon_size = 28,
             width = left_w,
             height = eco_h,
-            font_size = 22,
+            font_size = 20,
             selected = self.preset == "eco",
-            callback = function()
+            muted = eco_muted,
+            callback = (not eco_muted) and function()
                 if self.on_eco then self.on_eco() end
-            end,
+            end or nil,
         },
         VerticalSpan:new{ width = section_gap },
         self:button{
@@ -469,10 +477,11 @@ function HeatpumpView:build()
 
     local right = VerticalGroup:new{
         align = "left",
+        VerticalSpan:new{ width = mode_top_space },
         self:label("MODE", right_w),
         VerticalSpan:new{ width = label_gap },
         self:row(mode_buttons, mode_widths, gap),
-        VerticalSpan:new{ width = section_gap },
+        VerticalSpan:new{ width = mode_bot_space },
         self:label("FAN SPEED", right_w),
         VerticalSpan:new{ width = label_gap },
         self:row(fan_buttons, fan_widths, gap),
