@@ -91,6 +91,21 @@ inline void build_poll(bool running, bool pending, uint8_t *cells) {
 
 inline void build_off(uint8_t *cells) { load_base_(cells, kOffBase, kOffCells); }
 
+// UART bytes as they appear on RX before XOR: 11 cells per byte, data LSB first, cell 1 = line low = UART 0.
+inline size_t cells_to_raw_uart(const uint8_t *cells, size_t count, uint8_t *out) {
+  size_t n = 0;
+  for (size_t i = 0; i + 11 <= count; i += 11) {
+    uint8_t b = 0;
+    for (size_t bit = 0; bit < 8; bit++) {
+      if (!cells[i + 1 + bit]) {
+        b = static_cast<uint8_t>(b | (1u << bit));
+      }
+    }
+    out[n++] = b;
+  }
+  return n;
+}
+
 // What the emulated remote is asked to show: power, mode, fan, setpoint and ECO.
 struct Target {
   bool on = false;

@@ -152,6 +152,11 @@ class Bus {
   uint32_t last_remote_message_ms_ = 0;  // wired remote (sender nibble 2) only; ignores stray unit bytes
   uint32_t remote_message_count_ = 0;     // our own transmissions are discarded before parsing
   uint32_t ignore_rx_until_ms_ = 0;
+  uint8_t loopback_[8] = {0};
+  uint8_t loopback_len_ = 0;
+  uint8_t loopback_pos_ = 0;
+  bool loopback_pending_ = false;
+  uint32_t loopback_until_ms_ = 0;
   bool unit_running_known_ = false;
   bool unit_running_ = false;
   uint32_t unit_echo_count_ = 0;  // setting and power-off messages sent by the unit (its echoes)
@@ -173,6 +178,7 @@ class Bus {
   std::atomic<uint32_t> target_word_{0};  // unpack() turns an unset (zero) word into the default target
   std::atomic<bool> target_dirty_{false};
   Target applied_;  // bus task: what the unit was last told
+  Target previous_applied_;  // restored if the unit does not echo the last command
   // The state shown in Home Assistant follows a command only once it has actually been sent, and is taken back if the unit does
   // not echo it. pending_observed_ is what the command would show, previous_observed_ what to go back to.
   Observed pending_observed_;

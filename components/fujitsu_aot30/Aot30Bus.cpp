@@ -32,9 +32,9 @@ constexpr uint32_t kAckWaitMs = 450;
 constexpr uint32_t kQuietMs = 1500;
 // Polling time before the first command, so the unit sees a normal cycle first.
 constexpr uint32_t kLeadMs = 2000;
-// Our own transmission comes back on RX and takes up to this long to finish arriving. The unit never replies
-// sooner than 30 ms after the end of a message.
-constexpr uint32_t kOwnEchoMs = 25;
+// Our own transmission comes back on RX while it is being sent. drain_rx() discards that loopback as soon as
+// TX finishes. A timed ignore window cannot also cover a late UART byte: the unit echoes power-off about
+// 78 ms after the off frame starts, and that frame is 65 ms, so the echo begins ~13 ms after TX ends.
 // Wired-remote messages heard while running before the master controller gives the bus back.
 constexpr uint32_t kRemoteMessagesToStop = 2;
 // Do not start a transmission within this long of the last received byte (the unit's reply is still coming).
@@ -165,8 +165,20 @@ void Bus::drain_rx() {
       break;
     }
     last_rx_byte_ms_ = millis();
+    if (loopback_pending_ && static_cast<int32_t>(last_rx_byte_ms_ - loopback_until_ms_) >= 0) {
+      loopback_pending_ = false;
+    }
+    if (loopback_pending_) {
+      if (static_cast<uint8_t>(value) == loopback_[loopback_pos_]) {
+        if (++loopback_pos_ >= loopback_len_) {
+          loopback_pending_ = false;
+        }
+        continue;  // our own transmission, read back
+      }
+      loopback_pending_ = false;  // unit traffic started before the loopback finished
+    }
     if (static_cast<int32_t>(last_rx_byte_ms_ - ignore_rx_until_ms_) < 0) {
-      continue;  // our own transmission, read back
+      continue;  // start-up / master-begin discard
     }
     chunk[chunk_len++] = static_cast<uint8_t>(value);
     on_byte(static_cast<uint8_t>(value) ^ 0xFF);
@@ -343,12 +355,15 @@ void Bus::apply_target() {
     ESP_LOGW(TAG, "Master: sending mode=%u fan=%u temp=%u eco=%u", static_cast<unsigned>(target.mode),
              static_cast<unsigned>(target.fan), static_cast<unsigned>(target.temp), static_cast<unsigned>(target.eco));
   } else {
-    if (!applied_.on && !(unit_running_known_ && unit_running_)) {
+    // A missed echo rolls the shown state back to on while applied_ is already off. Off must still be sent
+    // in that case, otherwise Home Assistant and the ESPHome UI stay on Heat after the unit has stopped.
+    if (!applied_.on && !observed().on && !(unit_running_known_ && unit_running_)) {
       return;  // already off
     }
     scheduler_.queue_off();
     ESP_LOGW(TAG, "Master: sending power-off");
   }
+  previous_applied_ = applied_;
   applied_ = target;
   // Not shown yet: the commanded state is published only when the setting has actually been sent (see master_step()).
   previous_observed_ = observed();
@@ -525,6 +540,7 @@ void Bus::master_step() {
                ack_what_);
       if (pending_valid_) {
         publish_observed(previous_observed_);
+        applied_ = previous_applied_;
       }
     }
     pending_valid_ = false;
@@ -675,9 +691,12 @@ void Bus::master_step() {
     return;
   }
   scheduler_.sent(now);
-  ignore_rx_until_ms_ = millis() + kOwnEchoMs;
-  // Discard the UART loopback now. The next pump can be more than kOwnEchoMs later, and those
-  // bytes would otherwise be parsed as a second wired remote and stop the master.
+  // Drop only the bytes we just transmitted. A timed ignore window long enough to catch late loopback also
+  // swallows the unit's power-off echo, which starts about 13 ms after this 65 ms frame ends.
+  loopback_len_ = static_cast<uint8_t>(cells_to_raw_uart(cells, count, loopback_));
+  loopback_pos_ = 0;
+  loopback_pending_ = loopback_len_ > 0;
+  loopback_until_ms_ = millis() + 25;
   drain_rx();
   if (action.kind != Action::Kind::POLL) {
     ESP_LOGW(TAG, "Master: sent %s", what);

@@ -35,7 +35,40 @@ static int g_matrix_calls = 0;
 static int g_gpio_sets = 0;
 static bool g_inject_echo_on_tx = false;
 static HardwareSerial *g_echo_serial = nullptr;
-static const uint8_t kLoopbackPoll[] = {0x80, 0xD7, 0xEC, 0xF7, 0x80};
+static HardwareSerial *g_serial = nullptr;
+
+static size_t decode_last_tx_raw(uint8_t *out) {
+  if (g_edges.size() < 2) {
+    return 0;
+  }
+  const int64_t end = g_edges.back().t;
+  const size_t lens[] = {kOffCells, kPollCells, kSettingCells};
+  for (size_t li = 0; li < 3; li++) {
+    const int64_t dur = static_cast<int64_t>(lens[li] * kRemoteCellTenthsUs / 10);
+    const int64_t start = end - dur;
+    uint8_t cells[kSettingCells];
+    for (size_t i = 0; i < lens[li]; i++) {
+      const int64_t mid = start + static_cast<int64_t>(i * kRemoteCellTenthsUs / 10) +
+                          static_cast<int64_t>(kRemoteCellTenthsUs / 20);
+      int level = 1;
+      for (const auto &e : g_edges) {
+        if (e.t <= mid) {
+          level = e.level;
+        }
+      }
+      cells[i] = level ? 0 : 1;
+    }
+    uint8_t raw[8];
+    const size_t n = cells_to_raw_uart(cells, lens[li], raw);
+    if (n > 0 && raw[0] == 0x80) {
+      for (size_t i = 0; i < n; i++) {
+        out[i] = raw[i];
+      }
+      return n;
+    }
+  }
+  return 0;
+}
 
 unsigned long millis() { return static_cast<unsigned long>(g_now_us / 1000); }
 void delay(unsigned long ms) { g_now_us += static_cast<int64_t>(ms) * 1000; }
@@ -60,8 +93,13 @@ int uart_set_pin(int port, int, int, int, int) {
   g_uart_set_pin_calls++;
   g_uart_set_pin_port = port;
   // Real hardware loopback is already in the UART FIFO when TX finishes.
-  if (g_inject_echo_on_tx && g_echo_serial != nullptr) {
-    for (uint8_t b : kLoopbackPoll) g_echo_serial->rx.push_back(b);
+  HardwareSerial *serial = g_echo_serial != nullptr ? g_echo_serial : g_serial;
+  if (serial != nullptr) {
+    uint8_t raw[8];
+    const size_t n = decode_last_tx_raw(raw);
+    for (size_t i = 0; i < n; i++) {
+      serial->rx.push_back(raw[i]);
+    }
   }
   return 0;
 }
@@ -113,6 +151,7 @@ static void reset(HardwareSerial &serial, Bus &hp) {
   g_uart_set_pin_calls = g_matrix_calls = g_gpio_sets = 0;
   g_uart_set_pin_port = -1;
   serial.rx.clear();
+  g_serial = &serial;
   hp.connect(&serial, 16, 17);
 }
 
@@ -272,7 +311,6 @@ int main() {
     advance(hp, 1);
     if (static_cast<size_t>(g_uart_set_pin_calls) != uart_calls) {
       uart_calls = g_uart_set_pin_calls;
-      for (uint8_t b : kRemotePoll) serial.rx.push_back(b);
     }
     if (i == 1000) CHECK(hp.submit_target(heat));
     if (i == 9000) CHECK(hp.submit_target(off));
@@ -607,8 +645,6 @@ int main() {
   static Bus hp6;
   reset(serial, hp6);
   hp6.set_dry_run(false);
-  g_echo_serial = &serial;
-  g_inject_echo_on_tx = true;
   CHECK(hp6.start_master());
   advance(hp6, 4000);
   CHECK(hp6.master_state() == MS::RUNNING);
@@ -625,10 +661,74 @@ int main() {
   CHECK(leaked >= 2);
   CHECK(hp6.master_active() && hp6.master_state() == MS::RUNNING);
   CHECK(!log_has("giving it back"));
-  g_inject_echo_on_tx = false;
-  g_echo_serial = nullptr;
   hp6.stop_master();
   advance(hp6, 10);
+
+  // 11. The unit echoes power-off about 78 ms after the message starts. The off frame itself is 65 ms, so the
+  // echo begins ~13 ms after TX ends. A 25 ms ignore window swallows that echo, the UI rolls back to Heat,
+  // and a later Off is skipped because applied_ already thinks the unit is off.
+  static Bus hp7;
+  reset(serial, hp7);
+  hp7.set_dry_run(false);
+  CHECK(hp7.start_master());
+  advance(hp7, 4000);
+  CHECK(hp7.master_state() == MS::RUNNING);
+  Target heat7;
+  heat7.on = true;
+  heat7.mode = Mode::HEAT;
+  heat7.fan = Fan::FAN_MEDIUM;
+  heat7.temp = 20;
+  CHECK(hp7.submit_target(heat7));
+  for (int i = 0; i < 4000 && !log_has("sent setting (round 2)"); i++) {
+    advance(hp7, 1);
+  }
+  CHECK(log_has("sent setting (round 2)"));
+  advance(hp7, 30);
+  for (uint8_t b : {0x80, 0xED, 0xEC, 0xA9, 0xFD, 0xA0, 0x81, 0x80}) serial.rx.push_back(b);
+  advance(hp7, 600);
+  CHECK(hp7.last_ack() == 1 && hp7.observed().on);
+  g_log.clear();
+  Target off7 = heat7;
+  off7.on = false;
+  CHECK(hp7.submit_target(off7));
+  for (int i = 0; i < 4000 && !log_has("sent power-off"); i++) {
+    advance(hp7, 1);
+  }
+  CHECK(log_has("sent power-off"));
+  advance(hp7, 13);  // off echo starts ~13 ms after the 65 ms frame
+  for (uint8_t b : {0x80, 0xEB, 0xFC, 0x80}) serial.rx.push_back(b);  // 7F 14 03 plus next start
+  advance(hp7, 600);
+  CHECK(hp7.last_ack() == 1 && log_has("acknowledged the power-off"));
+  CHECK(!hp7.observed().on);
+  hp7.stop_master();
+  advance(hp7, 10);
+
+  // 12. If the echo is missed, Off must still be sendable while the shown state is on.
+  static Bus hp8;
+  reset(serial, hp8);
+  hp8.set_dry_run(true);
+  CHECK(hp8.start_master());
+  advance(hp8, 4000);
+  Target heat8 = heat7;
+  CHECK(hp8.submit_target(heat8));
+  for (int i = 0; i < 3000 && !log_has("would send setting (round 2)"); i++) advance(hp8, 1);
+  advance(hp8, 100);
+  for (uint8_t b : {0x80, 0xED, 0xEC, 0xA9, 0xFD, 0xA0, 0x81, 0x80}) serial.rx.push_back(b);
+  advance(hp8, 600);
+  CHECK(hp8.observed().on);
+  Target off8 = heat8;
+  off8.on = false;
+  CHECK(hp8.submit_target(off8));
+  for (int i = 0; i < 3000 && log_count("would send power-off") == 0; i++) advance(hp8, 1);
+  CHECK(log_count("would send power-off") == 1);
+  advance(hp8, 600);  // no echo
+  CHECK(hp8.last_ack() == 2 && hp8.observed().on);
+  g_log.clear();
+  CHECK(hp8.submit_target(off8));
+  advance(hp8, 800);
+  CHECK(log_count("would send power-off") == 1);
+  hp8.stop_master();
+  advance(hp8, 10);
 
   std::printf(failures ? "%d FAILURES\n" : "ALL PASSED\n", failures);
   return failures ? 1 : 0;
