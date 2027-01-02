@@ -253,22 +253,30 @@ function HeatpumpView:row(buttons, widths, gap)
     return row
 end
 
-function HeatpumpView:header_text()
-    local parts = {}
+function HeatpumpView:header_labels()
+    local labels = {}
     if self.room then
-        table.insert(parts, string.format("Room  %.1f°", self.room))
+        table.insert(labels, string.format("Room  %.1f°", self.room))
     else
-        table.insert(parts, "Room  --")
+        table.insert(labels, "Room  --")
     end
     if type(self.outdoor) == "number" then
-        table.insert(parts, string.format("Out  %.1f°", self.outdoor))
+        table.insert(labels, string.format("Out  %.1f°", self.outdoor))
     end
     if self.running == true then
-        table.insert(parts, "Running")
+        table.insert(labels, "Running")
     elseif self.running == false then
-        table.insert(parts, "Idle")
+        table.insert(labels, "Idle")
     end
-    return table.concat(parts, "    ")
+    return labels
+end
+
+local function bold_text(text, size)
+    return TextWidget:new{
+        text = text,
+        face = face(size),
+        bold = true,
+    }
 end
 
 function HeatpumpView:grid(buttons, columns, gap)
@@ -330,27 +338,44 @@ function HeatpumpView:build()
         },
     }
 
+    local title_probe = bold_text("HEAT PUMP", 28)
+    local title_w = title_probe:getSize().w + 12
+    title_probe:free()
+
+    local status_widgets = {}
+    local status_w = 0
+    for _, label in ipairs(self:header_labels()) do
+        local widget = bold_text(label, 28)
+        table.insert(status_widgets, widget)
+        status_w = status_w + widget:getSize().w
+    end
+
+    local gap_count = math.max(#status_widgets, 1)
+    local free_w = inner_w - title_w - status_w
+    local header_span = math.max(24, math.floor(free_w / gap_count))
+    local used_w = title_w + status_w + (header_span * #status_widgets)
+    local last_span = header_span + math.max(0, inner_w - used_w)
+
+    local header_row = HorizontalGroup:new{ align = "center" }
+    table.insert(header_row, TitleHold:new{
+        width = title_w,
+        height = header_h,
+        on_activity = function()
+            self:note_activity()
+        end,
+        callback = function()
+            UIManager:close(self)
+        end,
+    })
+    for i, widget in ipairs(status_widgets) do
+        local span = (i == #status_widgets) and last_span or header_span
+        table.insert(header_row, HorizontalSpan:new{ width = span })
+        table.insert(header_row, widget)
+    end
+
     local header = LeftContainer:new{
         dimen = Geom:new{ w = inner_w, h = header_h },
-        HorizontalGroup:new{
-            align = "center",
-            TitleHold:new{
-                width = 240,
-                height = header_h,
-                on_activity = function()
-                    self:note_activity()
-                end,
-                callback = function()
-                    UIManager:close(self)
-                end,
-            },
-            HorizontalSpan:new{ width = 20 },
-            TextWidget:new{
-                text = self:header_text(),
-                face = face(28),
-                bold = true,
-            },
-        },
+        header_row,
     }
 
     local mode_widths = split_widths(right_w, #MODE_BUTTONS, gap)
